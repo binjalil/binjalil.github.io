@@ -538,6 +538,33 @@ act_unloaded|تم التنزيل|Unloaded|ان لوڈ ہو گیا|अनलो�
 act_do_unload|اضغط هنا بعد ما تنزّل الحمولة|Tap here after unloading|سامان اتارنے کے بعد یہاں دبائیں|माल उतारने के बाद यहाँ दबाएँ|মাল নামানোর পরে এখানে চাপুন
 onroad_hint|🚚 الرحلة في الطريق. أول ما تنزّل الحمولة اضغط الزر الأزرق وارفع صور التنزيل|🚚 Trip on the road. Once you unload, tap the blue button and upload the unloading photos|🚚 سفر جاری ہے۔ سامان اتارتے ہی نیلا بٹن دبائیں اور تصاویر اپ لوڈ کریں|🚚 यात्रा जारी है। माल उतारते ही नीला बटन दबाएँ और फ़ोटो अपलोड करें|🚚 যাত্রা চলছে। মাল নামানোর সাথে সাথে নীল বোতাম চাপুন এবং ছবি আপলোড করুন
 all_months|كل الأشهر|All months|تمام مہینے|सभी महीने|সব মাস
+approvals|طلبات الموافقة|Approval requests|||
+appr_req|طلب موافقة|Approval request|||
+appr_sent|تم إرسال الطلب للمدير، وينحسب بعد موافقته|Sent to the manager; it applies after approval|||
+appr_pay_add|إضافة دفعة|Add payment|||
+appr_pay_edit|تعديل دفعة|Edit payment|||
+appr_pay_del|حذف دفعة|Delete payment|||
+appr_client_add|إضافة عميل|Add client|||
+appr_client_edit|تعديل عميل|Edit client|||
+appr_fixed_add|إضافة تكلفة ثابتة|Add fixed cost|||
+appr_fixed_edit|تعديل تكلفة ثابتة|Edit fixed cost|||
+appr_fixed_del|حذف تكلفة ثابتة|Delete fixed cost|||
+appr_waiting|بانتظار موافقة المدير|Waiting for manager approval|||
+appr_approved|تمت الموافقة|Approved|||
+appr_rejected|مرفوض|Rejected|||
+appr_missing|العنصر ما عاد موجود، فانرفض الطلب|The item no longer exists; request rejected|||
+appr_done|تمت الموافقة وتطبّق التعديل|Approved and applied|||
+appr_ok|موافق|Approve|||
+appr_no|رفض|Reject|||
+appr_by|من|By|||
+appr_sub_mgr|تعديلات المحاسب تنتظر موافقتك|Accountant changes awaiting you|||
+appr_sub_acc|طلباتك وحالتها|Your requests and their status|||
+appr_none|ما فيه طلبات بانتظار الموافقة|No pending requests|||
+appr_history|الطلبات السابقة|Previous requests|||
+appr_clients_n|{n} طلب عميل بانتظار موافقة المدير|{n} client request(s) awaiting approval|||
+appr_fixed_n|{n} طلب تكلفة ثابتة بانتظار موافقة المدير|{n} fixed-cost request(s) awaiting approval|||
+appr_banner_mgr|عندك {n} طلب موافقة من المحاسب — اضغط للمراجعة|{n} approval request(s) from the accountant — tap to review|||
+appr_banner_acc|عندك {n} طلب بانتظار موافقة المدير|{n} request(s) awaiting manager approval|||
 docs_photos|صور المستندات (البوليصة، سند الاستلام)|Document photos (waybill, receipt)|دستاویزات کی تصاویر (بلٹی، رسید)|दस्तावेज़ों की फोटो (बिल्टी, रसीद)|নথির ছবি (চালান, রসিদ)
 cargo_photos|صور الحمولة|Cargo photos|سامان کی تصاویر|माल की फोटो|মালামালের ছবি
 unload_photos|صورة مستند التنزيل|Unloading document photo|ان لوڈنگ دستاویز کی تصویر|अनलोडिंग दस्तावेज़ की फोटो|আনলোডিং নথির ছবি
@@ -701,7 +728,7 @@ function t(k,v){const r=T[k];let s=r?(r[LIDX[LANG]]||r[1]||r[0]):k;if(v)for(cons
 /* ---------- cloud sync (Supabase over plain REST, no library) ---------- */
 const SB_URL='https://nonpsctgviqhnvarkquu.supabase.co',SB_KEY='sb_publishable_sDpPkr_B0MGJ5He0AblgmQ_VHttmBxT';
 const SB_SES='naql-sb',SB_SYNC='naql-synced',SB_PHQ='naql-phq';
-const COLLS=['users','drivers','trucks','clients','routes','trips','fixed','driverTx','tyres','maint','depts'];
+const COLLS=['users','drivers','trucks','clients','routes','trips','fixed','driverTx','tyres','maint','depts','approvals'];
 const CL={on:true,ses:null,ready:false,loading:false,last:null,lastTs:null,synced:{},pending:{},profiles:{},dirty:false,offline:false,timer:null,busy:false,phq:[]};
 const email=(id,gen)=>`${id}.${gen||1}@binjalil.app`;
 function h32(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+s.length.toString(36)}
@@ -948,6 +975,7 @@ function migrate(){let ch=false;const ids={u1:'1012345678',u2:'1023456789',u3:'2
   for(const d of S.drivers){if(!d.pin){d.pin='1234';ch=true}}
   for(const p of S.trips){if(p.status==='scheduled'){p.status='accepted';ch=true}if(!p.events){p.events=[];ch=true}for(const k of['loadDocs','cargoPhotos','unloadDocs'])if(!p[k]){p[k]=[];ch=true}}
   if(!S.maint){S.maint=[];ch=true}
+  if(!S.approvals){S.approvals=[];ch=true}
   if(!S.depts||!S.depts.length){S.depts=DEPTS0.map(d=>({...d}));ch=true}
   for(const c of['trips','trucks','drivers','clients','routes'])for(const x of S[c])if(!x.dept){x.dept=S.depts[0].id;ch=true}
   for(const u of S.users)if(u.role!=='manager'&&!u.dept){u.dept=S.depts[0].id;ch=true}
@@ -959,7 +987,7 @@ function accountOf(ses){if(!ses)return null;return ses.role==='driver'?S.drivers
 const idKind=n=>/^1\d{9}$/.test(n)?'national_id':/^2\d{9}$/.test(n)?'iqama':null;
 function idTaken(n,exceptId){return S.users.some(u=>u.idNo===n&&u.id!==exceptId)||S.drivers.some(d=>d.idNo===n&&d.id!==exceptId)}
 const SETTINGS0={company:'مؤسسة بن جليل للنقليات',cr:'',vatNo:'',address:'',phone:'',vat:15,alertDays:30,dieselPrice:1.66};
-function emptyState(settings,users){return{v:2,clean2:true,seq:1000,settings:Object.assign({},SETTINGS0,settings||{}),users:users||[],trucks:[],drivers:[],driverTx:[],tyres:[],maint:[],clients:[],routes:[],trips:[],fixed:[],log:[],depts:DEPTS0.map(d=>({...d}))}}
+function emptyState(settings,users){return{v:2,clean2:true,seq:1000,settings:Object.assign({},SETTINGS0,settings||{}),users:users||[],trucks:[],drivers:[],driverTx:[],tyres:[],maint:[],clients:[],routes:[],trips:[],fixed:[],approvals:[],log:[],depts:DEPTS0.map(d=>({...d}))}}
 function clearPhotos(){try{if(idb)idb.transaction('p','readwrite').objectStore('p').clear();else indexedDB.deleteDatabase('naql-photos')}catch(e){}}
 async function hashPw(pw,salt){const enc=new TextEncoder();
   if(!(window.crypto&&crypto.subtle)){let h=0;for(const c of salt+pw)h=(h*31+c.charCodeAt(0))|0;return 'w'+h}
@@ -994,6 +1022,27 @@ const P={
 };
 const isDriver=()=>!!SES&&SES.role==='driver';
 const isMgr=()=>!!SES&&SES.role==='manager';
+// ---- accountant changes wait for the manager's approval
+const needsAppr=()=>!!SES&&SES.role==='accountant';
+const apprPending=()=>(S.approvals||[]).filter(a=>a.status==='pending');
+const apprVisible=()=>(S.approvals||[]).filter(a=>isMgr()||a.byId===(SES&&SES.id));
+function submitAppr(o){(S.approvals=S.approvals||[]).push({id:uid('a'),status:'pending',by:SES.name,byId:SES.id,at:nowISO(),...o});
+  log(`${t('appr_req')}: ${apprTitle(o)}${o.label?' · '+o.label:''}`);setTimeout(()=>toast(t('appr_sent')),50)}
+const apprTitle=a=>t('appr_'+a.kind+'_'+a.op);
+function apprDiff(a){const fl={pay:[['amount','amount'],['date','date'],['method','method'],['ref','ref'],['bank','bank']],client:[['name','name'],['cr','cr'],['vatNo','vat_no'],['contact','contact'],['phone','phone'],['address','address'],['terms','terms'],['days','credit_days'],['limit','credit_limit']],fixed:[['cat','category'],['month','month'],['amount','amount'],['truckId','applies_to'],['note','notes']]}[a.kind]||[];
+  const fmt=(k,v)=>v===undefined||v===null||v===''?'—':k==='method'||k==='terms'||k==='cat'?t(v):k==='truckId'?(v?plateOf(v):t('general')):k==='amount'||k==='limit'?moneyT(v):k==='date'?fdate(v):k==='month'?fmonth(v):String(v);
+  return fl.map(([k,l])=>{const b=a.before?a.before[k]:undefined,n=a.after?a.after[k]:undefined;
+    if(a.op==='edit'){if(String(b??'')===String(n??''))return'';return`<div class="spread small"><span class="muted">${esc(t(l))}</span><span><s class="muted">${esc(fmt(k,b))}</s> ← <b>${esc(fmt(k,n))}</b></span></div>`}
+    const v=a.op==='del'?b:n;if(v===undefined||v===null||v==='')return'';return`<div class="spread small"><span class="muted">${esc(t(l))}</span><b>${esc(fmt(k,v))}</b></div>`}).join('')}
+function applyAppr(a){const miss=()=>{a.status='rejected';a.note=t('appr_missing');return false};
+  if(a.kind==='pay'){const p=byId('trips',a.tripId);if(!p)return miss();
+    if(a.op==='add')p.payments.push({...a.after,id:uid('y'),by:a.by});
+    else{const y=p.payments.find(x=>x.id===a.payId);if(!y)return miss();if(a.op==='edit')Object.assign(y,a.after);else p.payments=p.payments.filter(x=>x.id!==a.payId)}}
+  else if(a.kind==='client'){if(a.op==='add'){if(!S.clients.some(c=>c.id===a.after.id))S.clients.push({...a.after})}
+    else{const c=byId('clients',a.clientId);if(!c)return miss();Object.assign(c,a.after)}}
+  else if(a.kind==='fixed'){if(a.op==='add'){if(!S.fixed.some(f=>f.id===a.after.id))S.fixed.push({...a.after})}
+    else{const f=S.fixed.find(x=>x.id===a.fixedId);if(!f)return miss();if(a.op==='edit')Object.assign(f,a.after);else S.fixed=S.fixed.filter(x=>x.id!==a.fixedId)}}
+  return true}
 // ---- departments: every truck/driver/client/route/trip belongs to one; managers (or users given "all") see every department
 const DEPTS0=[{id:'d1',name:'القسم الأول'},{id:'d2',name:'القسم الثاني'}];
 const depts=()=>S.depts&&S.depts.length?S.depts:DEPTS0;
@@ -1191,8 +1240,9 @@ function paymentForm(p,y){if(!guard('pay'))return;if(p.confirmed&&!isMgr())retur
    fields:[{k:'amount',l:t('amount')+' ('+t('sar')+')',type:'number',req:true,min:0.01},{k:'date',l:t('date'),type:'date',req:true},
     {k:'method',l:t('method'),type:'select',opts:keyOpts(['m_cash','m_transfer','m_cheque']),empty:false,full:true},
     {k:'ref',l:t('ref'),show:f=>f.method!=='m_cash'},{k:'bank',l:t('bank'),show:f=>f.method!=='m_cash'},{k:'photo',l:t('photo'),type:'photo'}],
-   onDel:()=>{p.payments=p.payments.filter(x=>x.id!==y.id)},
-   onSave:v=>{if(y)Object.assign(y,v);else p.payments.push({id:uid('y'),...v,by:SES.name});log(`${t('add_payment')} ${moneyT(v.amount)} · ${t('trip')} ${p.no}`)}})}
+   onDel:()=>{if(needsAppr()){submitAppr({kind:'pay',op:'del',tripId:p.id,payId:y.id,before:{...y},dept:p.dept||null,label:`${t('trip')} #${p.no}`});return}p.payments=p.payments.filter(x=>x.id!==y.id)},
+   onSave:v=>{if(needsAppr()){submitAppr({kind:'pay',op:y?'edit':'add',tripId:p.id,payId:y?y.id:null,before:y?{...y}:null,after:{...v},dept:p.dept||null,label:`${t('trip')} #${p.no}`});return}
+     if(y)Object.assign(y,v);else p.payments.push({id:uid('y'),...v,by:SES.name});log(`${t('add_payment')} ${moneyT(v.amount)} · ${t('trip')} ${p.no}`)}})}
 
 function truckForm(x){if(!guard('fleet'))return;const isNew=!x;
   const v=x?{...x,...Object.fromEntries(Object.entries(x.docs||{}).map(([k,d])=>['doc_'+k,d]))}:{trailer:'tr_flat',own:'own_cash',status:'ts_available',serviceEvery:10000,since:curMonth()};
@@ -1240,7 +1290,9 @@ function clientForm(x){if(!can('clients')&&!can('clientsAdd'))return toast(t('no
    fields:[...deptFld(),{k:'name',l:t('name'),req:true,full:true},{k:'cr',l:t('cr')},{k:'vatNo',l:t('vat_no')},{k:'contact',l:t('contact')},{k:'phone',l:t('phone'),type:'tel'},{k:'address',l:t('address'),full:true},
     {k:'terms',l:t('terms'),type:'select',opts:keyOpts(['t_cash','t_credit']),empty:false},{k:'days',l:t('credit_days'),type:'number',min:0,show:f=>f.terms==='t_credit'},{k:'limit',l:t('credit_limit'),type:'number',min:0,show:f=>f.terms==='t_credit'}],
    onDel:()=>{if(S.trips.some(p=>p.clientId===x.id))return t('not_allowed');S.clients=S.clients.filter(y=>y.id!==x.id);ui.stack=[]},
-   onSave:v=>{if(isNew){S.clients.push({id:uid('c'),dept:defDept(),...v});log(`+ ${t('client')} ${v.name}`)}else Object.assign(x,v)}})}
+   onSave:v=>{if(needsAppr()){if(isNew){const c={id:uid('c'),dept:defDept(),...v};submitAppr({kind:'client',op:'add',after:c,dept:c.dept||null,label:v.name})}
+       else submitAppr({kind:'client',op:'edit',clientId:x.id,before:{...x},after:{...v},dept:x.dept||null,label:x.name});return}
+     if(isNew){S.clients.push({id:uid('c'),dept:defDept(),...v});log(`+ ${t('client')} ${v.name}`)}else Object.assign(x,v)}})}
 
 function routeForm(x){if(!guard('routes'))return;
   openForm({title:x?`${x.from} - ${x.to}`:t('new_route'),values:x?{...x}:{},del:!!x,
@@ -1253,8 +1305,9 @@ function fixedForm(x){if(!guard('fixed'))return;
    fields:[{k:'cat',l:t('category'),type:'select',opts:keyOpts(['fc_salaries','fc_rent','fc_telecom','fc_service','fc_tyres','fc_renewal','fc_other']),empty:false,full:true},
     {k:'month',l:t('month'),type:'month',req:true},{k:'amount',l:t('amount')+' ('+t('sar')+')',type:'number',req:true,min:0},
     {k:'truckId',l:t('applies_to'),type:'select',opts:[['',t('general')],...opt(DS.trucks,x=>x.plate)],empty:false,full:true},{k:'note',l:t('notes'),full:true}],
-   onDel:()=>{S.fixed=S.fixed.filter(y=>y.id!==x.id)},
-   onSave:v=>{if(x)Object.assign(x,v);else S.fixed.push({id:uid('f'),...v});log(`${t('fixed_costs')} ${t(v.cat)} ${moneyT(v.amount)}`)}})}
+   onDel:()=>{if(needsAppr()){submitAppr({kind:'fixed',op:'del',fixedId:x.id,before:{...x},label:t(x.cat)});return}S.fixed=S.fixed.filter(y=>y.id!==x.id)},
+   onSave:v=>{if(needsAppr()){if(x)submitAppr({kind:'fixed',op:'edit',fixedId:x.id,before:{...x},after:{...v},label:t(v.cat)});else submitAppr({kind:'fixed',op:'add',after:{id:uid('f'),...v},label:t(v.cat)});return}
+     if(x)Object.assign(x,v);else S.fixed.push({id:uid('f'),...v});log(`${t('fixed_costs')} ${t(v.cat)} ${moneyT(v.amount)}`)}})}
 
 function custodyForm(d){if(!can('pay')&&!can('fleet'))return toast(t('not_allowed'),'bad');
   openForm({title:t('custody')+' · '+d.name,values:{type:'advance',date:today()},
@@ -1369,7 +1422,8 @@ function startCard(){if(!isMgr())return'';const steps=[['add_trucks',DS.trucks.l
 V.finHome=()=>{const m=curMonth(),st=monthStats(m),al=alerts(),act=DS.trips.filter(p=>ACTIVE.includes(p.status));
   const recv=sum(DS.trips.filter(p=>p.status==='delivered'),tripDue),unc=DS.trips.filter(p=>payState(p)==='pay_paid').length;
   const ms=[5,4,3,2,1,0].map(k=>prevMonth(m,k)),vals=ms.map(x=>monthStats(x).net),mx=Math.max(1,...vals.map(Math.abs));
-  return bar(S.settings.company,t('role_'+SES.role)+' · '+SES.name)+`<main class="stack">${startCard()}
+  const apN=isMgr()?apprPending().length:needsAppr()?apprPending().filter(a=>a.byId===SES.id).length:0;
+  return bar(S.settings.company,t('role_'+SES.role)+' · '+SES.name)+`<main class="stack">${startCard()}${apN?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">📝 ${esc(t(isMgr()?'appr_banner_mgr':'appr_banner_acc',{n:apN}))}</button>`:''}
   <div class="kpis"><div class="kpi hero"><div class="l">${esc(t('net_profit'))} · ${esc(fmonth(m))}</div><div class="v">${money(st.net)}</div></div>
    <div class="kpi"><div class="l">${esc(t('revenue'))}</div><div class="v">${int(st.rev)} <small>${t('sar')}</small></div></div>
    <div class="kpi"><div class="l">${esc(t('costs'))}</div><div class="v">${int(st.vexp+st.fixed)} <small>${t('sar')}</small></div></div>
@@ -1472,6 +1526,7 @@ V.trip=id=>{const p=byId('trips',id);if(!p)return gone();const drv=isDriver();if
      <div class="spread tot"><span>${esc(t('total_vat'))}</span><span>${money(tripTotal(p))}</span></div><div class="spread"><span>${esc(t('paid'))}</span><span class="pos">${money(tripPaid(p))}</span></div>
      <div class="spread"><span>${esc(t('remaining'))}</span><b class="${tripDue(p)>.01?'negv':''}">${money(Math.max(0,tripDue(p)))}</b></div><div class="spread"><span>${esc(t('due_date'))}</span><span>${fdate(dueDateOf(p))}</span></div></div>
     ${p.payments.length?`<div class="list">${p.payments.map(y=>`<button class="item" data-act="pay-edit" data-id="${y.id}"><span class="ic">${IC.cash}</span><span class="t"><b>${esc(t(y.method))}${y.ref?' · <span class="num">'+esc(y.ref)+'</span>':''}</b><span>${fdate(y.date)} · ${esc(t('received_by'))}: ${esc(y.by||'—')}${y.bank?' · '+esc(y.bank):''}</span></span><span class="e"><b>${money(y.amount)}</b>${y.photo?`<img class="thumb" style="width:34px;height:34px" data-ph="${esc(y.photo)}" alt="">`:''}</span></button>`).join('')}</div>`:''}
+    ${apprPending().filter(a=>a.kind==='pay'&&a.tripId===p.id).map(a=>`<div class="note warn small">⏳ ${esc(apprTitle(a))}${a.after&&a.after.amount!==undefined?' · <b class="num">'+esc(moneyT(a.after.amount))+'</b>':a.before?' · <b class="num">'+esc(moneyT(a.before.amount))+'</b>':''} · ${esc(t('appr_waiting'))}</div>`).join('')}
     ${p.confirmed?`<div class="note good">${IC.lock.replace('<svg','<svg style="width:16px;height:16px;vertical-align:-3px"')} ${esc(t('confirmed_by',{n:p.confirmed.by,d:fdt(p.confirmed.at)}))}</div>${isMgr()?`<button class="btn ghost sm" data-act="trip-unlock">${esc(t('act_unlock'))}</button>`:''}`
       :`<div class="row">${can('pay')&&tripDue(p)>.01?`<button class="btn" data-act="pay-new">${IC.plus}${esc(t('add_payment'))}</button>`:''}${isMgr()?`<button class="btn good" data-act="trip-confirm" ${ps!=='pay_paid'?'disabled':''}>${IC.check}${esc(t('act_confirm'))}</button>`:''}</div>${isMgr()&&ps!=='pay_paid'?`<p class="muted xs" style="margin:0">${esc(t('confirm_need_paid'))}</p>`:''}`}
     ${can('invoice')?`<button class="btn ghost" data-act="invoice">${IC.printer}${esc(t('invoice'))}</button>`:''}`,ps?payPill(p):''):''}
@@ -1525,7 +1580,8 @@ V.driver=id=>{const d=byId('drivers',id);if(!d)return gone();const m=ui.month,ps
 V.clients=()=>{const ct=ui.clientTab;let body='',add='';
   if(ct==='clients'){body=DS.clients.length?`<div class="list">${DS.clients.map(c=>{const b=clientBalance(c.id);return`<button class="item" data-act="open" data-type="client" data-id="${c.id}"><span class="ic">${IC.users}</span><span class="t"><b>${esc(c.name)}</b><span>${esc(t(c.terms))}${c.terms==='t_credit'?' · <span class="num">'+(c.days||0)+'</span> '+t('days'):''} · <span class="num">${esc(c.phone||'')}</span></span></span><span class="e"><span class="xs muted">${esc(t('balance'))}</span><b class="${b>.01?'negv':''}">${int(b)}</b></span></button>`}).join('')}</div>`:emptyBox();add='client-new'}
   else{body=DS.routes.length?`<div class="list">${DS.routes.map(r=>`<button class="item" data-act="route-edit" data-id="${r.id}"><span class="ic">${IC.pin}</span><span class="t"><b>${esc(r.from)} - ${esc(r.to)}</b><span><span class="num">${nf(r.km,0)}</span> ${t('km')} · ${esc(t('ex_diesel'))} ${int(r.diesel)} · ${esc(t('driver'))} ${int(r.driver)}</span></span><span class="e"><b>${int(r.price)}</b><span class="xs muted">${t('sar')}</span></span></button>`).join('')}</div>`:emptyBox();add='route-new'}
-  return bar(t('clients'))+`<main class="stack"><div class="seg">${[['clients','clients'],['routes','routes']].map(([k,l])=>`<button data-act="client-tab" data-id="${k}" aria-pressed="${ct===k}">${esc(t(l))}</button>`).join('')}</div>${body}</main>
+  const pc=apprPending().filter(a=>a.kind==='client').length;
+  return bar(t('clients'))+`<main class="stack">${pc&&(isMgr()||needsAppr())?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">⏳ ${esc(t('appr_clients_n',{n:pc}))}</button>`:''}<div class="seg">${[['clients','clients'],['routes','routes']].map(([k,l])=>`<button data-act="client-tab" data-id="${k}" aria-pressed="${ct===k}">${esc(t(l))}</button>`).join('')}</div>${body}</main>
   ${(ct==='clients'?can('clients')||can('trips'):can('routes'))?`<button class="fab" data-act="${add}" aria-label="${esc(t('add'))}">${IC.plus}</button>`:''}`};
 
 V.client=id=>{const c=byId('clients',id);if(!c)return gone();const ps=DS.trips.filter(p=>p.clientId===id&&p.status==='delivered').sort((a,b)=>a.loadDate<b.loadDate?1:-1),T0=today();
@@ -1538,14 +1594,15 @@ V.client=id=>{const c=byId('clients',id);if(!c)return gone();const ps=DS.trips.f
    <tfoot><tr><td colspan="2">${esc(t('total'))}</td><td class="num">${nf(sum(ps,tripTotal))}</td><td class="num">${nf(sum(ps,tripPaid))}</td><td class="num">${nf(b)}</td><td></td></tr></tfoot></table></div>`:emptyBox(),
    ps.length?`<button class="btn ghost sm" data-act="csv-client">${IC.save}${esc(t('export_csv'))}</button>`:'')}</main>`};
 
-V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','fixed_costs',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null]];
-  return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||can(i[3])).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
+V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','fixed_costs',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null]];
+  return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
    <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p></main>`};
 
 V.fixed=()=>{const m=ui.month,list=S.fixed.filter(f=>f.month===m);
   const autoRows=DS.trucks.filter(x=>x.status!=='ts_stopped').map(x=>`<tr><td>${esc(x.plate)}</td><td class="num">${nf((+x.insAnnual||0)/12)}</td><td class="num">${nf(x.own==='own_loan'?x.installment:0)}</td><td class="num">${nf(sum(truckDrivers(x.id),d=>(+d.salary||0)+(+d.allow||0)))}</td><td class="num"><b>${nf(truckFixed(x.id,m))}</b></td><td class="num">${int(tripsIn(m,p=>p.truckId===x.id).length)}</td></tr>`).join('');
-  return bar(t('fixed_costs'),fmonth(m))+`<main class="stack"><input type="month" class="search" style="max-width:200px" value="${m}" data-ch="month" aria-label="${esc(t('month'))}">
+  const pf=apprPending().filter(a=>a.kind==='fixed').length;
+  return bar(t('fixed_costs'),fmonth(m))+`<main class="stack">${pf&&(isMgr()||needsAppr())?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">⏳ ${esc(t('appr_fixed_n',{n:pf}))}</button>`:''}<input type="month" class="search" style="max-width:200px" value="${m}" data-ch="month" aria-label="${esc(t('month'))}">
   <div class="kpis"><div class="kpi hero"><div class="l">${esc(t('fixed_costs'))} · ${esc(fmonth(m))}</div><div class="v">${money(monthFixed(m))}</div></div></div>
   ${sec(t('manual_fixed'),list.length?`<div class="list">${list.map(f=>`<button class="item" data-act="fixed-edit" data-id="${f.id}"><span class="ic">${IC.coin}</span><span class="t"><b>${esc(t(f.cat))}</b><span>${f.truckId?esc(plateOf(f.truckId)):esc(t('general'))}${f.note?' · '+esc(f.note):''}</span></span><b>${money(f.amount)}</b></button>`).join('')}</div>`:emptyBox(),`<button class="btn sec sm" data-act="fixed-new">${IC.plus}${esc(t('add'))}</button>`)}
   ${sec(t('auto_fixed'),`<p class="muted small" style="margin:0">${esc(t('auto_fixed_note'))}</p><div class="tablewrap"><table><thead><tr><th>${esc(t('truck'))}</th><th>${esc(t('insurance'))}</th><th>${esc(t('installment'))}</th><th>${esc(t('salary'))}</th><th>${esc(t('total'))}</th><th>${esc(t('trips_count'))}</th></tr></thead><tbody>${autoRows}</tbody></table></div><p class="muted xs" style="margin:0">${esc(t('alloc_note'))}</p>`)}</main>`};
@@ -1568,6 +1625,15 @@ V.reports=()=>{const m=ui.month,st=monthStats(m),ps=tripsIn(m),rt=ui.repTab;
 
 V.alerts=()=>{const al=alerts();return bar(t('alerts'),String(al.length))+`<main class="stack"><div class="card">${al.length?al.map(a=>`<div class="alert ${a.lvl}" role="button" tabindex="0" data-act="open" data-type="${a.go[0]}" data-id="${a.go[1]}" style="cursor:pointer">${IC.alert}<span class="grow">${esc(a.txt)}</span></div>`).join(''):`<div class="muted">${esc(t('no_alerts'))}</div>`}</div></main>`};
 V.users=()=>bar(t('users'))+`<main class="stack"><div class="list">${S.users.map(u=>`<button class="item" data-act="user-edit" data-id="${u.id}"><span class="av">${esc(u.name.trim()[0]||'?')}</span><span class="t"><b>${esc(u.name)}</b><span>${esc(t('role_'+u.role))}</span></span></button>`).join('')}</div><button class="btn sec" data-act="user-new">${IC.plus}${esc(t('new_user'))}</button></main>`;
+V.approvals=()=>{const all=apprVisible().slice().sort((a,b)=>a.at<b.at?1:-1),pend=all.filter(a=>a.status==='pending'),done=all.filter(a=>a.status!=='pending').slice(0,40);
+  const card=a=>`<div class="card stack" style="gap:8px"><div class="spread"><b>${esc(apprTitle(a))}</b>${a.status==='pending'?`<span class="pill warn">${esc(t('appr_waiting'))}</span>`:a.status==='approved'?`<span class="pill good">${esc(t('appr_approved'))}</span>`:`<span class="pill bad">${esc(t('appr_rejected'))}</span>`}</div>
+    ${a.label?`<div class="small">${esc(a.label)}</div>`:''}
+    <div class="stack" style="gap:4px">${apprDiff(a)}</div>
+    <div class="muted xs">${esc(t('appr_by'))}: ${esc(a.by||'—')} · ${fdt(a.at)}${a.decidedBy?` · ${esc(a.status==='approved'?t('appr_approved'):t('appr_rejected'))}: ${esc(a.decidedBy)} ${fdt(a.decidedAt)}`:''}${a.note?` · ${esc(a.note)}`:''}</div>
+    ${a.status==='pending'&&isMgr()?`<div class="row"><button class="btn good" data-act="appr-ok" data-id="${a.id}">${IC.check}${esc(t('appr_ok'))}</button><button class="btn ghost" style="color:var(--bad)" data-act="appr-no" data-id="${a.id}">${esc(t('appr_no'))}</button></div>`:''}</div>`;
+  return bar(t('approvals'),isMgr()?t('appr_sub_mgr'):t('appr_sub_acc'))+`<main class="stack">
+   ${pend.length?pend.map(card).join(''):`<div class="empty">${esc(t('appr_none'))}</div>`}
+   ${done.length?sec(t('appr_history'),done.map(card).join('')):''}</main>`};
 V.activity=()=>bar(t('activity'))+`<main class="stack"><div class="list">${S.log.slice(0,150).map(l=>`<div class="item" style="cursor:default"><span class="t"><b style="white-space:normal">${esc(l.msg)}</b><span>${fdt(l.at)} · ${esc(l.by||'')}</span></span></div>`).join('')}</div></main>`;
 V.settings=()=>bar(t('settings'))+`<main class="stack">
   ${sec(t('language'),`<div class="seg">${LANGS.map(l=>`<button data-act="lang" data-id="${l[0]}" aria-pressed="${LANG===l[0]}">${l[1]}</button>`).join('')}</div>`)}
@@ -1681,6 +1747,10 @@ const ACT={
  'pay-edit':id=>{const p=byId('trips',cur().id);if((p.confirmed&&!isMgr())||!can('pay'))return;paymentForm(p,p.payments.find(y=>y.id===id))},
  'trip-confirm':()=>{if(!guard('*'))return;const p=byId('trips',cur().id);if(payState(p)!=='pay_paid')return toast(t('confirm_need_paid'),'bad');
    ui.confirm={msg:t('act_confirm')+' · #'+p.no,sub:t('confirm_q'),ok:t('act_confirm'),kind:'good',fn:()=>{p.confirmed={by:SES.name,at:nowISO()};log(`${t('act_confirm')} · ${t('trip')} ${p.no}`)}};render()},
+ 'appr-ok':id=>{if(!isMgr())return;const a=(S.approvals||[]).find(x=>x.id===id);if(!a||a.status!=='pending')return;
+   const ok=applyAppr(a);if(ok){a.status='approved'}a.decidedBy=SES.name;a.decidedAt=nowISO();log(`${ok?t('appr_approved'):t('appr_rejected')}: ${apprTitle(a)}${a.label?' · '+a.label:''} · ${a.by}`);save();toast(ok?t('appr_done'):t('appr_missing'),ok?'':'bad');render()},
+ 'appr-no':id=>{if(!isMgr())return;const a=(S.approvals||[]).find(x=>x.id===id);if(!a||a.status!=='pending')return;
+   ui.confirm={msg:t('appr_no')+' · '+apprTitle(a),sub:a.label||'',ok:t('appr_no'),kind:'bad',fn:()=>{a.status='rejected';a.decidedBy=SES.name;a.decidedAt=nowISO();log(`${t('appr_rejected')}: ${apprTitle(a)}${a.label?' · '+a.label:''} · ${a.by}`)}};render()},
  'trip-unlock':()=>{if(!guard('*'))return;const p=byId('trips',cur().id);ui.confirm={msg:t('act_unlock')+' · #'+p.no,ok:t('act_unlock'),fn:()=>{p.confirmed=null;log(`${t('act_unlock')} · ${t('trip')} ${p.no}`)}};render()},
  'invoice':()=>push('invoice',cur().id),
  'print':()=>window.print(),
