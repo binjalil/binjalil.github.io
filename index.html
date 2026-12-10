@@ -535,6 +535,9 @@ act_accept|قبول الحمولة|Accept load|لوڈ قبول کریں|लो�
 act_reject|رفض|Reject|مسترد کریں|अस्वीकार करें|প্রত্যাখ্যান
 act_loaded|وصلت وتم التحميل|Arrived & loaded|پہنچ کر لوڈ ہو گیا|पहुँचा और लोड हुआ|পৌঁছেছি ও লোড হয়েছে
 act_unloaded|تم التنزيل|Unloaded|ان لوڈ ہو گیا|अनलोड हुआ|আনলোড হয়েছে
+act_do_unload|اضغط هنا بعد ما تنزّل الحمولة|Tap here after unloading|سامان اتارنے کے بعد یہاں دبائیں|माल उतारने के बाद यहाँ दबाएँ|মাল নামানোর পরে এখানে চাপুন
+onroad_hint|🚚 الرحلة في الطريق. أول ما تنزّل الحمولة اضغط الزر الأزرق وارفع صور التنزيل|🚚 Trip on the road. Once you unload, tap the blue button and upload the unloading photos|🚚 سفر جاری ہے۔ سامان اتارتے ہی نیلا بٹن دبائیں اور تصاویر اپ لوڈ کریں|🚚 यात्रा जारी है। माल उतारते ही नीला बटन दबाएँ और फ़ोटो अपलोड करें|🚚 যাত্রা চলছে। মাল নামানোর সাথে সাথে নীল বোতাম চাপুন এবং ছবি আপলোড করুন
+all_months|كل الأشهر|All months|تمام مہینے|सभी महीने|সব মাস
 docs_photos|صور المستندات (البوليصة، سند الاستلام)|Document photos (waybill, receipt)|دستاویزات کی تصاویر (بلٹی، رسید)|दस्तावेज़ों की फोटो (बिल्टी, रसीद)|নথির ছবি (চালান, রসিদ)
 cargo_photos|صور الحمولة|Cargo photos|سامان کی تصاویر|माल की फोटो|মালামালের ছবি
 unload_photos|صورة مستند التنزيل|Unloading document photo|ان لوڈنگ دستاویز کی تصویر|अनलोडिंग दस्तावेज़ की फोटो|আনলোডিং নথির ছবি
@@ -1394,7 +1397,7 @@ V.driverHome=()=>{const me=SES.id,mine=DS.trips.filter(p=>p.driverId===me);
     <div class="row">${acts}<button class="btn ghost sm" data-act="open" data-type="trip" data-id="${p.id}">${esc(t('details'))}</button></div></div>`;
   return bar(t('requests'),SES.name)+`<main class="stack">
   <div class="kpis"><div class="kpi"><div class="l">${esc(t('my_month'))}</div><div class="v">${int(done)}</div></div><div class="kpi"><div class="l">${esc(t('new_requests'))}</div><div class="v">${int(req.length)}</div></div></div>
-  ${sec(t('current_trip'),curT.length?curT.map(p=>card(p,p.status==='accepted'?`<button class="btn amber" data-act="drv-do" data-type="loaded" data-id="${p.id}">${IC.truck}${esc(t('act_loaded'))}</button>`:`<button class="btn good" data-act="drv-do" data-type="unloaded" data-id="${p.id}">${IC.check}${esc(t('act_unloaded'))}</button><button class="btn sec sm" data-act="drv-exp" data-id="${p.id}">${IC.fuel}${esc(t('add_expense'))}</button>`)).join(''):emptyBox())}
+  ${sec(t('current_trip'),curT.length?curT.map(p=>card(p,p.status==='accepted'?`<button class="btn amber" data-act="drv-do" data-type="loaded" data-id="${p.id}">${IC.truck}${esc(t('act_loaded'))}</button>`:`<div class="small" style="background:var(--accent-soft);color:var(--accent);padding:8px 10px;border-radius:10px;width:100%">${esc(t('onroad_hint'))}</div><button class="btn block" data-act="drv-do" data-type="unloaded" data-id="${p.id}">${esc(t('act_do_unload'))}</button><button class="btn sec sm" data-act="drv-exp" data-id="${p.id}">${IC.fuel}${esc(t('add_expense'))}</button>`)).join(''):emptyBox())}
   ${sec(t('new_requests'),req.length?req.map(p=>card(p,`<button class="btn good" data-act="drv-do" data-type="accept" data-id="${p.id}">${IC.check}${esc(t('act_accept'))}</button><button class="btn ghost" data-act="drv-do" data-type="reject" data-id="${p.id}" style="color:var(--bad)">${esc(t('act_reject'))}</button>`)).join(''):`<div class="empty">${esc(t('no_requests'))}</div>`)}
   </main>`};
 
@@ -1407,11 +1410,15 @@ V.trips=()=>{const f=isDriver()?'all':ui.filter,q=ui.q.trim().toLowerCase();
   if(isDriver())ps=ps.filter(p=>p.driverId===SES.id&&p.status!=='sent');
   const flt={active:p=>ACTIVE.includes(p.status),waiting:p=>p.status==='sent',delivered:p=>p.status==='delivered',unpaid:p=>['pay_unpaid','pay_partial'].includes(payState(p)),topay:p=>payState(p)==='pay_paid',confirmed:p=>!!p.confirmed,cancelled:p=>p.status==='cancelled',all:()=>true};
   ps=ps.filter(flt[f]||flt.all);
+  const tmonths=[...new Set(DS.trips.map(p=>monthOf(p.loadDate)).filter(Boolean))].sort().reverse();
+  if(ui.tm&&!tmonths.includes(ui.tm))ui.tm='';
+  if(ui.tm)ps=ps.filter(p=>monthOf(p.loadDate)===ui.tm);
   if(q)ps=ps.filter(p=>String(p.no).includes(q)||clientName(p.clientId).toLowerCase().includes(q)||plateOf(p.truckId).toLowerCase().includes(q)||driverName(p.driverId).toLowerCase().includes(q)||(p.from+p.to).toLowerCase().includes(q));
   const shown=ps.slice(0,150);
   const tabs=[['active','active_trips'],['waiting','waiting_accept'],['delivered','st_delivered'],...(can('finance')?[['unpaid','unpaid_trips'],['topay','pay_paid'],['confirmed','pay_confirmed']]:[]),['cancelled','st_cancelled'],['all','all']];
   return bar(isDriver()?t('my_trips'):t('trips'),t('n_trips',{n:ps.length}))+`<main class="stack">
   <input class="search" type="search" placeholder="${esc(t('search_trips'))}" value="${esc(ui.q)}" data-ch="q" aria-label="${esc(t('search'))}">
+  ${tmonths.length>1?`<select class="search" data-ch="tm" aria-label="${esc(t('month'))}" style="font-weight:600">${[['',t('all_months')],...tmonths.map(m=>[m,fmonth(m)])].map(([v,l])=>`<option value="${v}" ${(ui.tm||'')===v?'selected':''}>${esc(l)}</option>`).join('')}</select>`:''}
   ${isDriver()?'':`<div class="seg">${tabs.map(([k,l])=>`<button data-act="trips-filter" data-id="${k}" aria-pressed="${f===k}">${esc(t(l))}</button>`).join('')}</div>`}
   ${shown.length?`<div class="list">${shown.map(tripItem).join('')}</div>`:emptyBox()}</main>
   ${can('trips')?`<button class="fab" data-act="trip-new" aria-label="${esc(t('new_trip'))}">${IC.plus}</button>`:''}`};
@@ -1429,12 +1436,12 @@ V.trip=id=>{const p=byId('trips',id);if(!p)return gone();const drv=isDriver();if
   const actions=[];
   if(drv){if(p.status==='sent')actions.push(`<button class="btn good" data-act="drv-do" data-type="accept" data-id="${p.id}">${esc(t('act_accept'))}</button><button class="btn ghost" data-act="drv-do" data-type="reject" data-id="${p.id}" style="color:var(--bad)">${esc(t('act_reject'))}</button>`);
     if(p.status==='accepted')actions.push(`<button class="btn amber" data-act="drv-do" data-type="loaded" data-id="${p.id}">${IC.truck}${esc(t('act_loaded'))}</button>`);
-    if(p.status==='onroad')actions.push(`<button class="btn good" data-act="drv-do" data-type="unloaded" data-id="${p.id}">${IC.check}${esc(t('act_unloaded'))}</button>`)}
+    if(p.status==='onroad')actions.push(`<div class="small" style="background:var(--accent-soft);color:var(--accent);padding:8px 10px;border-radius:10px;width:100%">${esc(t('onroad_hint'))}</div><button class="btn block" data-act="drv-do" data-type="unloaded" data-id="${p.id}">${esc(t('act_do_unload'))}</button>`)}
   else if(can('trips')&&!lock){
     if(p.status==='new')actions.push(`<button class="btn" data-act="trip-do" data-id="send">${esc(t('act_send'))}</button>`);
     if(p.status==='sent'||p.status==='accepted')actions.push(`<button class="btn ghost" data-act="trip-do" data-id="send">${esc(t('change_driver'))}</button>`);
     if(p.status==='accepted')actions.push(`<button class="btn amber" data-act="drv-do" data-type="loaded" data-id="${p.id}">${IC.truck}${esc(t('act_loaded'))}</button>`);
-    if(p.status==='onroad')actions.push(`<button class="btn good" data-act="drv-do" data-type="unloaded" data-id="${p.id}">${IC.check}${esc(t('act_unloaded'))}</button>`);
+    if(p.status==='onroad')actions.push(`<div class="small" style="background:var(--accent-soft);color:var(--accent);padding:8px 10px;border-radius:10px;width:100%">${esc(t('onroad_hint'))}</div><button class="btn block" data-act="drv-do" data-type="unloaded" data-id="${p.id}">${esc(t('act_do_unload'))}</button>`);
     if(ACTIVE.includes(p.status))actions.push(`<button class="btn ghost" data-act="trip-do" data-id="cancel">${esc(t('act_cancel'))}</button>`)}
   if(isMgr())actions.push(`<button class="btn ghost sm" data-act="trip-do" data-id="status">${esc(t('set_status'))}</button><button class="btn ghost sm" data-act="trip-do" data-id="delete" style="color:var(--bad)">${esc(t('delete_trip'))}</button>`);
   const canExp=(can('expenses')||(drv&&['accepted','onroad','delivered'].includes(p.status)))&&!lock&&!(drv&&p.confirmed)&&p.status!=='cancelled';
@@ -1714,6 +1721,7 @@ document.addEventListener('input',e=>{const el=e.target;
 document.addEventListener('change',async e=>{const el=e.target;
   if(el.dataset.fk&&ui.sheet){ui.form[el.dataset.fk]=el.value;const f=ui.sheet.fields.find(x=>x.k===el.dataset.fk);
     if(f&&f.onch)f.onch(ui.form);if(el.tagName==='SELECT')renderSheet();else if(f&&f.onch){for(const i of document.querySelectorAll('#sheet [data-fk]'))if(i!==el&&i.tagName==='INPUT'&&ui.form[i.dataset.fk]!==undefined)i.value=ui.form[i.dataset.fk]}return}
+  if(el.dataset.ch==='tm'){ui.tm=el.value;render();return}
   if(el.dataset.ch==='month'){if(el.value){ui.month=el.value;render()}return}
   if(el.dataset.photos){const files=[...(el.files||[])];if(!files.length)return;if(!idb)await idbOpen();const k=el.dataset.photos;ui.form[k]=Array.isArray(ui.form[k])?ui.form[k]:[];
     for(const file of files){const data=await shrink(file);if(!data)continue;const id='ph_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await photoPut(id,data);photoCache[id]=data;if(CL.ses)phQueue(id);ui.form[k].push(id)}
