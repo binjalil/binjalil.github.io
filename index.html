@@ -477,6 +477,8 @@ expired|منتهية|expired|ختم ہو چکا|समाप्त|মেয়�
 expires_in|تنتهي بعد {n} يوم|expires in {n} days|{n} دن میں ختم|{n} दिन में समाप्त|{n} দিনে শেষ
 al_service|الشاحنة {p} تحتاج صيانة دورية|Truck {p} is due for service|ٹرک {p} کی سروس کا وقت ہے|ट्रक {p} की सर्विस बाकी है|ট্রাক {p} এর সার্ভিস বাকি
 al_overdue|{c}: متأخر في سداد {a}|{c}: overdue {a}|{c}: {a} واجب الادا|{c}: {a} बकाया|{c}: {a} বকেয়া
+al_exp_over|الرحلة {n} · الشاحنة {k}: المصاريف تعدّت قيمة الرحلة بـ {a}|Trip {n} · Truck {k}: expenses exceed the trip value by {a}|||
+al_exp_near|الرحلة {n} · الشاحنة {k}: المصاريف وصلت {p}% من قيمة الرحلة|Trip {n} · Truck {k}: expenses reached {p}% of the trip value|||
 al_highcost|الرحلة {n}: المصاريف أعلى من المعتاد للمسار|Trip {n}: expenses above the route's usual|سفر {n}: اخراجات معمول سے زیادہ|ट्रिप {n}: खर्च सामान्य से अधिक|ট্রিপ {n}: খরচ স্বাভাবিকের বেশি
 al_unconfirmed|الرحلة {n}: مدفوعة وبانتظار تأكيد المدير|Trip {n}: paid, waiting for manager confirmation|سفر {n}: ادا شدہ، مینیجر کی تصدیق باقی|ट्रिप {n}: भुगतान हुआ, मैनेजर पुष्टि बाकी|ট্রিপ {n}: পরিশোধিত, ম্যানেজারের নিশ্চিতকরণ বাকি
 al_limit|{c}: تجاوز الحد الائتماني|{c}: over credit limit|{c}: ادھار کی حد سے زیادہ|{c}: उधार सीमा पार|{c}: বাকির সীমা ছাড়িয়েছে
@@ -1093,7 +1095,10 @@ function alerts(){const out=[],T0=today(),lim=+S.settings.alertDays||30;
   for(const c of DS.clients){const late=DS.trips.filter(p=>p.clientId===c.id&&p.status==='delivered'&&tripDue(p)>.01&&dueDateOf(p)<T0);if(late.length)out.push({lvl:'bad',txt:t('al_overdue',{c:c.name,a:moneyT(sum(late,tripDue))}),go:['client',c.id],sort:-50});
     if(+c.limit&&clientBalance(c.id)>+c.limit)out.push({lvl:'bad',txt:t('al_limit',{c:c.name}),go:['client',c.id],sort:-40})}
   for(const p of DS.trips){if(!isLive(p))continue;const rt=byId('routes',p.routeId);
-    if(rt&&p.status!=='new'){const used=sum(p.expenses.filter(e=>e.type==='ex_diesel'||e.type==='ex_driver'),e=>e.amount);if(used>((+rt.diesel||0)+(+rt.driver||0))*1.2&&daysBetween(p.loadDate,T0)<=45)out.push({lvl:'warn',txt:t('al_highcost',{n:p.no}),go:['trip',p.id],sort:10})}
+    // expenses alert: only when they pass the trip value, or leave less than 20% of it
+    if(p.status!=='new'&&+p.price>0&&daysBetween(p.loadDate,T0)<=45){const ex=tripExp(p),pr=+p.price,tk=byId('trucks',p.truckId),k=tk?[tk.no,tk.plate].filter(Boolean).join(' · '):'—';
+      if(ex>pr)out.push({lvl:'bad',txt:t('al_exp_over',{n:p.no,k,a:moneyT(ex-pr)}),go:['trip',p.id],sort:5});
+      else if(ex>=pr*0.7)out.push({lvl:'warn',txt:t('al_exp_near',{n:p.no,k,p:Math.round(ex/pr*100)}),go:['trip',p.id],sort:10})}
     if(p.status==='new'&&p.lastReject)out.push({lvl:'bad',txt:t('al_rejected',{n:p.no}),go:['trip',p.id],sort:-60});
     if(p.status==='sent'){const ev=(p.events||[]).filter(e=>e.type==='sent').pop();if(ev&&(Date.now()-new Date(ev.at))>2*3600e3)out.push({lvl:'warn',txt:t('al_waiting',{n:p.no}),go:['trip',p.id],sort:-5})}
     if(payState(p)==='pay_paid'&&can('finance'))out.push({lvl:'warn',txt:t('al_unconfirmed',{n:p.no}),go:['trip',p.id],sort:0})}
