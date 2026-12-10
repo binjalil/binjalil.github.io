@@ -477,6 +477,16 @@ expired|منتهية|expired|ختم ہو چکا|समाप्त|মেয়�
 expires_in|تنتهي بعد {n} يوم|expires in {n} days|{n} دن میں ختم|{n} दिन में समाप्त|{n} দিনে শেষ
 al_service|الشاحنة {p} تحتاج صيانة دورية|Truck {p} is due for service|ٹرک {p} کی سروس کا وقت ہے|ट्रक {p} की सर्विस बाकी है|ট্রাক {p} এর সার্ভিস বাকি
 al_overdue|{c}: متأخر في سداد {a}|{c}: overdue {a}|{c}: {a} واجب الادا|{c}: {a} बकाया|{c}: {a} বকেয়া
+fx_stop|إيقاف من هذا الشهر|Stop from this month|||
+fx_recur|التكرار|Repeat|||
+fx_r_monthly|🔁 يتكرر كل شهر|🔁 Every month|||
+fx_r_once|هذا الشهر بس|This month only|||
+fx_month_hint|إذا كانت تتكرر: هذا أول شهر تبدأ منه|If repeating: the first month it starts|||
+fx_until_l|ينتهي في شهر (اختياري)|Ends in month (optional)|||
+fx_until_hint|اتركه فاضي إذا مستمرة|Leave empty if ongoing|||
+fx_monthly|شهرياً|Monthly|||
+fx_monthly_from|شهرياً من {m}|Monthly from {m}|||
+fx_until|حتى {m}|until {m}|||
 al_exp_over|الرحلة {n} · الشاحنة {k}: المصاريف تعدّت قيمة الرحلة بـ {a}|Trip {n} · Truck {k}: expenses exceed the trip value by {a}|||
 al_exp_near|الرحلة {n} · الشاحنة {k}: المصاريف وصلت {p}% من قيمة الرحلة|Trip {n} · Truck {k}: expenses reached {p}% of the trip value|||
 al_highcost|الرحلة {n}: المصاريف أعلى من المعتاد للمسار|Trip {n}: expenses above the route's usual|سفر {n}: اخراجات معمول سے زیادہ|ट्रिप {n}: खर्च सामान्य से अधिक|ট্রিপ {n}: খরচ স্বাভাবিকের বেশি
@@ -1031,8 +1041,8 @@ const apprVisible=()=>(S.approvals||[]).filter(a=>isMgr()||a.byId===(SES&&SES.id
 function submitAppr(o){(S.approvals=S.approvals||[]).push({id:uid('a'),status:'pending',by:SES.name,byId:SES.id,at:nowISO(),...o});
   log(`${t('appr_req')}: ${apprTitle(o)}${o.label?' · '+o.label:''}`);setTimeout(()=>toast(t('appr_sent')),50)}
 const apprTitle=a=>t('appr_'+a.kind+'_'+a.op);
-function apprDiff(a){const fl={pay:[['amount','amount'],['date','date'],['method','method'],['ref','ref'],['bank','bank']],client:[['name','name'],['cr','cr'],['vatNo','vat_no'],['contact','contact'],['phone','phone'],['address','address'],['terms','terms'],['days','credit_days'],['limit','credit_limit']],fixed:[['cat','category'],['month','month'],['amount','amount'],['truckId','applies_to'],['note','notes']]}[a.kind]||[];
-  const fmt=(k,v)=>v===undefined||v===null||v===''?'—':k==='method'||k==='terms'||k==='cat'?t(v):k==='truckId'?(v?plateOf(v):t('general')):k==='amount'||k==='limit'?moneyT(v):k==='date'?fdate(v):k==='month'?fmonth(v):String(v);
+function apprDiff(a){const fl={pay:[['amount','amount'],['date','date'],['method','method'],['ref','ref'],['bank','bank']],client:[['name','name'],['cr','cr'],['vatNo','vat_no'],['contact','contact'],['phone','phone'],['address','address'],['terms','terms'],['days','credit_days'],['limit','credit_limit']],fixed:[['cat','category'],['recur','fx_recur'],['month','month'],['until','fx_until_l'],['amount','amount'],['truckId','applies_to'],['note','notes']]}[a.kind]||[];
+  const fmt=(k,v)=>v===undefined||v===null||v===''?'—':k==='method'||k==='terms'||k==='cat'?t(v):k==='truckId'?(v?plateOf(v):t('general')):k==='amount'||k==='limit'?moneyT(v):k==='date'?fdate(v):k==='month'||k==='until'?fmonth(v):k==='recur'?t(v==='monthly'?'fx_r_monthly':'fx_r_once'):String(v);
   return fl.map(([k,l])=>{const b=a.before?a.before[k]:undefined,n=a.after?a.after[k]:undefined;
     if(a.op==='edit'){if(String(b??'')===String(n??''))return'';return`<div class="spread small"><span class="muted">${esc(t(l))}</span><span><s class="muted">${esc(fmt(k,b))}</s> ← <b>${esc(fmt(k,n))}</b></span></div>`}
     const v=a.op==='del'?b:n;if(v===undefined||v===null||v==='')return'';return`<div class="spread small"><span class="muted">${esc(t(l))}</span><b>${esc(fmt(k,v))}</b></div>`}).join('')}
@@ -1071,9 +1081,11 @@ const activeTrucks=()=>DS.trucks.filter(x=>x.status!=='ts_stopped');
 function truckAutoFixed(trk){return r2((+trk.insAnnual||0)/12+(trk.own==='own_loan'?(+trk.installment||0):0)+sum(truckDrivers(trk.id),d=>(+d.salary||0)+(+d.allow||0)))}
 // fixed costs are charged as the full monthly amount (owner's choice)
 const monthFactor=m=>1;
+// a fixed cost is either for one month, or repeats every month from its start month (until an optional end month)
+const fixedIn=m=>(S.fixed||[]).filter(f=>f.recur==='monthly'?(f.month<=m&&(!f.until||m<=f.until)):f.month===m);
 function truckFixed(id,m){const trk=byId('trucks',id);if(!trk)return 0;const n=Math.max(1,S.trucks.filter(x=>x.status!=='ts_stopped').length);
-  return r2(monthFactor(m)*((!trk.since||m>=trk.since?truckAutoFixed(trk):0)+sum(S.fixed.filter(f=>f.month===m&&f.truckId===id),f=>f.amount)+sum(S.fixed.filter(f=>f.month===m&&!f.truckId),f=>f.amount)/n))}
-function monthFixed(m){return r2(sum(DS.trucks.filter(x=>x.status!=='ts_stopped'||S.fixed.some(f=>f.truckId===x.id&&f.month===m)),x=>truckFixed(x.id,m)))}
+  return r2(monthFactor(m)*((!trk.since||m>=trk.since?truckAutoFixed(trk):0)+sum(fixedIn(m).filter(f=>f.truckId===id),f=>f.amount)+sum(fixedIn(m).filter(f=>!f.truckId),f=>f.amount)/n))}
+function monthFixed(m){return r2(sum(DS.trucks.filter(x=>x.status!=='ts_stopped'||fixedIn(m).some(f=>f.truckId===x.id)),x=>truckFixed(x.id,m)))}
 const MT_TYPES=['mt_service','mt_tyres','mt_brakes','mt_engine','mt_gear','mt_electric','mt_body','mt_other'];
 const maintIn=(m,id)=>(S.maint||[]).filter(x=>monthOf(x.date)===m&&(id?x.truckId===id:DS.trucks.some(k=>k.id===x.truckId)));
 const truckMaint=(id,m)=>r2(sum(maintIn(m,id),x=>+x.cost||0));
@@ -1170,7 +1182,7 @@ function renderSheet(){const o=ui.sheet;if(!o){$('#sheet').innerHTML='';return}
   $('#sheet').innerHTML=`<div class="scrim" data-act="sheet-bg"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(o.title)}">
    <header><h2>${esc(o.title)}</h2><button class="xbtn" data-act="sheet-close" aria-label="${esc(t('close'))}">${IC.x}</button></header>
    <div class="body">${o.intro?`<div class="note ${o.introKind||''}">${esc(o.intro)}</div>`:''}<div class="fgrid">${fields.map(fieldHTML).join('')}</div>${o.extra?o.extra():''}</div>
-   <footer>${o.del?`<button class="btn ghost" data-act="sheet-del" style="flex:0 0 auto;color:var(--bad)">${esc(t('delete'))}</button>`:''}<button class="btn ghost" data-act="sheet-close">${esc(t('cancel'))}</button><button class="btn ${o.okKind||''}" data-act="sheet-ok">${esc(o.ok||t('save'))}</button></footer></div></div>`;
+   <footer>${o.del?`<button class="btn ghost" data-act="sheet-del" style="flex:0 0 auto;color:var(--bad)">${esc(o.delLabel||t('delete'))}</button>`:''}<button class="btn ghost" data-act="sheet-close">${esc(t('cancel'))}</button><button class="btn ${o.okKind||''}" data-act="sheet-ok">${esc(o.ok||t('save'))}</button></footer></div></div>`;
   hydratePhotos($('#sheet'))}
 function sheetOK(){const o=ui.sheet;if(!o)return;const fields=o.fields.filter(f=>!f.show||f.show(ui.form));ui.errs={};
   for(const f of fields){const v=ui.form[f.k];if(f.req&&(f.type==='photos'?!(Array.isArray(v)&&v.length):(v===undefined||v===null||String(v).trim()==='')))ui.errs[f.k]=1;
@@ -1306,11 +1318,15 @@ function routeForm(x){if(!guard('routes'))return;
    onSave:v=>{if(x)Object.assign(x,v);else S.routes.push({id:uid('r'),dept:defDept(),...v})}})}
 
 function fixedForm(x){if(!guard('fixed'))return;
-  openForm({title:x?t(x.cat):t('new_fixed'),values:x?{...x}:{month:ui.month,cat:'fc_salaries',truckId:''},del:!!x,
+  const vm=ui.month,stopHere=x&&x.recur==='monthly'&&vm>x.month;
+  openForm({title:x?t(x.cat):t('new_fixed'),values:x?{recur:'once',...x}:{month:ui.month,cat:'fc_salaries',truckId:'',recur:'monthly'},del:!!x,delLabel:stopHere?t('fx_stop'):undefined,
    fields:[{k:'cat',l:t('category'),type:'select',opts:keyOpts(['fc_salaries','fc_rent','fc_telecom','fc_service','fc_tyres','fc_renewal','fc_other']),empty:false,full:true},
-    {k:'month',l:t('month'),type:'month',req:true},{k:'amount',l:t('amount')+' ('+t('sar')+')',type:'number',req:true,min:0},
+    {k:'recur',l:t('fx_recur'),type:'select',opts:[['monthly',t('fx_r_monthly')],['once',t('fx_r_once')]],empty:false,full:true},
+    {k:'month',l:t('month'),type:'month',req:true,hint:t('fx_month_hint')},{k:'amount',l:t('amount')+' ('+t('sar')+')',type:'number',req:true,min:0},
+    {k:'until',l:t('fx_until_l'),type:'month',show:f=>f.recur==='monthly',hint:t('fx_until_hint')},
     {k:'truckId',l:t('applies_to'),type:'select',opts:[['',t('general')],...opt(DS.trucks,x=>x.plate)],empty:false,full:true},{k:'note',l:t('notes'),full:true}],
-   onDel:()=>{if(needsAppr()){submitAppr({kind:'fixed',op:'del',fixedId:x.id,before:{...x},label:t(x.cat)});return}S.fixed=S.fixed.filter(y=>y.id!==x.id)},
+   onDel:()=>{if(stopHere){const after={...x,until:prevMonth(vm,1)};if(needsAppr()){submitAppr({kind:'fixed',op:'edit',fixedId:x.id,before:{...x},after,label:t(x.cat)});return}x.until=after.until;log(`${t('fixed_costs')} ${t(x.cat)}: ${t('fx_until',{m:fmonth(x.until)})}`);return}
+     if(needsAppr()){submitAppr({kind:'fixed',op:'del',fixedId:x.id,before:{...x},label:t(x.cat)});return}S.fixed=S.fixed.filter(y=>y.id!==x.id)},
    onSave:v=>{if(needsAppr()){if(x)submitAppr({kind:'fixed',op:'edit',fixedId:x.id,before:{...x},after:{...v},label:t(v.cat)});else submitAppr({kind:'fixed',op:'add',after:{id:uid('f'),...v},label:t(v.cat)});return}
      if(x)Object.assign(x,v);else S.fixed.push({id:uid('f'),...v});log(`${t('fixed_costs')} ${t(v.cat)} ${moneyT(v.amount)}`)}})}
 
@@ -1604,12 +1620,12 @@ V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed'
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
    <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p></main>`};
 
-V.fixed=()=>{const m=ui.month,list=S.fixed.filter(f=>f.month===m);
+V.fixed=()=>{const m=ui.month,list=fixedIn(m);
   const autoRows=DS.trucks.filter(x=>x.status!=='ts_stopped').map(x=>`<tr><td>${esc(x.plate)}</td><td class="num">${nf((+x.insAnnual||0)/12)}</td><td class="num">${nf(x.own==='own_loan'?x.installment:0)}</td><td class="num">${nf(sum(truckDrivers(x.id),d=>(+d.salary||0)+(+d.allow||0)))}</td><td class="num"><b>${nf(truckFixed(x.id,m))}</b></td><td class="num">${int(tripsIn(m,p=>p.truckId===x.id).length)}</td></tr>`).join('');
   const pf=apprPending().filter(a=>a.kind==='fixed').length;
   return bar(t('fixed_costs'),fmonth(m))+`<main class="stack">${pf&&(isMgr()||needsAppr())?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">⏳ ${esc(t('appr_fixed_n',{n:pf}))}</button>`:''}<input type="month" class="search" style="max-width:200px" value="${m}" data-ch="month" aria-label="${esc(t('month'))}">
   <div class="kpis"><div class="kpi hero"><div class="l">${esc(t('fixed_costs'))} · ${esc(fmonth(m))}</div><div class="v">${money(monthFixed(m))}</div></div></div>
-  ${sec(t('manual_fixed'),list.length?`<div class="list">${list.map(f=>`<button class="item" data-act="fixed-edit" data-id="${f.id}"><span class="ic">${IC.coin}</span><span class="t"><b>${esc(t(f.cat))}</b><span>${f.truckId?esc(plateOf(f.truckId)):esc(t('general'))}${f.note?' · '+esc(f.note):''}</span></span><b>${money(f.amount)}</b></button>`).join('')}</div>`:emptyBox(),`<button class="btn sec sm" data-act="fixed-new">${IC.plus}${esc(t('add'))}</button>`)}
+  ${sec(t('manual_fixed'),list.length?`<div class="list">${list.map(f=>`<button class="item" data-act="fixed-edit" data-id="${f.id}"><span class="ic">${IC.coin}</span><span class="t"><b>${esc(t(f.cat))}</b><span>${f.recur==='monthly'?`<span class="pill info">🔁 ${esc(t('fx_monthly'))}${f.until?' · '+esc(t('fx_until',{m:fmonth(f.until)})):''}</span> `:''}${f.truckId?esc(plateOf(f.truckId)):esc(t('general'))}${f.note?' · '+esc(f.note):''}</span></span><b>${money(f.amount)}</b></button>`).join('')}</div>`:emptyBox(),`<button class="btn sec sm" data-act="fixed-new">${IC.plus}${esc(t('add'))}</button>`)}
   ${sec(t('auto_fixed'),`<p class="muted small" style="margin:0">${esc(t('auto_fixed_note'))}</p><div class="tablewrap"><table><thead><tr><th>${esc(t('truck'))}</th><th>${esc(t('insurance'))}</th><th>${esc(t('installment'))}</th><th>${esc(t('salary'))}</th><th>${esc(t('total'))}</th><th>${esc(t('trips_count'))}</th></tr></thead><tbody>${autoRows}</tbody></table></div><p class="muted xs" style="margin:0">${esc(t('alloc_note'))}</p>`)}</main>`};
 
 V.reports=()=>{const m=ui.month,st=monthStats(m),ps=tripsIn(m),rt=ui.repTab;
@@ -1772,7 +1788,7 @@ const ACT={
  'user-new':()=>userForm(null),'user-edit':id=>userForm(byId('users',id)),
  'settings-edit':()=>settingsForm(),
  'sheet-close':()=>closeSheet(),'sheet-bg':(id,el,e)=>{if(e.target===el)closeSheet()},'sheet-ok':()=>sheetOK(),
- 'sheet-del':()=>{const o=ui.sheet;ui.confirm={msg:t('confirm_delete'),ok:t('yes_delete'),fn:()=>{const r=o.onDel&&o.onDel();if(typeof r==='string'){toast(r,'bad');return false}closeSheet();toast(t('deleted'))}};render()},
+ 'sheet-del':()=>{const o=ui.sheet;ui.confirm={msg:o.delLabel?o.delLabel+'؟':t('confirm_delete'),ok:o.delLabel||t('yes_delete'),fn:()=>{const r=o.onDel&&o.onDel();if(typeof r==='string'){toast(r,'bad');return false}closeSheet();toast(o.delLabel?t('saved'):t('deleted'))}};render()},
  'confirm-no':(id,el,e)=>{if(e.target!==el&&el.classList.contains('scrim'))return;ui.confirm=null;render()},
  'confirm-yes':()=>{const c=ui.confirm;ui.confirm=null;const r=c.fn();if(r!==false){save();}render()},
  'csv-rep':()=>{const cols=ui._repCols,rows=ui._rep||[];csv(`report-${ui.repTab}-${ui.month}.csv`,cols.map(c=>c[1]),rows.map(r=>cols.map(c=>c[0]==='n'?r.n:c[0]==='l100'?(r.l100?r.l100.toFixed(1):''):typeof r[c[0]]==='number'?r2(r[c[0]]):r[c[0]])))},
