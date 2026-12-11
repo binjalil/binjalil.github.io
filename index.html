@@ -1502,7 +1502,7 @@ V.finHome=()=>{const m=curMonth(),st=monthStats(m),al=alerts(),act=DS.trips.filt
   const recv=sum(DS.trips.filter(p=>p.status==='delivered'),tripDue),unc=DS.trips.filter(p=>payState(p)==='pay_paid').length;
   const ms=[5,4,3,2,1,0].map(k=>prevMonth(m,k)),vals=ms.map(x=>monthStats(x).net),mx=Math.max(1,...vals.map(Math.abs));
   const apN=isMgr()?apprPending().length:needsAppr()?apprPending().filter(a=>a.byId===SES.id).length:0;
-  return bar(S.settings.company,t('role_'+SES.role)+' · '+SES.name)+`<main class="stack">${startCard()}${apN?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">📝 ${esc(t(isMgr()?'appr_banner_mgr':'appr_banner_acc',{n:apN}))}</button>`:''}
+  return bar(S.settings.company,t('role_'+SES.role)+' · '+SES.name)+`<main class="stack">${startCard()}${fuelHomeCard()}${apN?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">📝 ${esc(t(isMgr()?'appr_banner_mgr':'appr_banner_acc',{n:apN}))}</button>`:''}
   <div class="kpis"><div class="kpi hero"><div class="l">${esc(t('net_profit'))} · ${esc(fmonth(m))}</div><div class="v">${money(st.net)}</div></div>
    <div class="kpi"><div class="l">${esc(t('revenue'))}</div><div class="v">${int(st.rev)} <small>${t('sar')}</small></div></div>
    <div class="kpi"><div class="l">${esc(t('costs'))}</div><div class="v">${int(st.vexp+st.fixed)} <small>${t('sar')}</small></div></div>
@@ -1673,7 +1673,7 @@ V.client=id=>{const c=byId('clients',id);if(!c)return gone();const ps=DS.trips.f
    <tfoot><tr><td colspan="2">${esc(t('total'))}</td><td class="num">${nf(sum(ps,tripTotal))}</td><td class="num">${nf(sum(ps,tripPaid))}</td><td class="num">${nf(b)}</td><td></td></tr></tfoot></table></div>`:emptyBox(),
    ps.length?`<button class="btn ghost sm" data-act="csv-client">${IC.save}${esc(t('export_csv'))}</button>`:'')}</main>`};
 
-V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','fixed_costs',IC.coin,'fixed'],['fuel','fuel_cards',IC.fuel||IC.coin,'pay'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null]];
+V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','fixed_costs',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null]];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
    <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p></main>`};
@@ -1704,6 +1704,8 @@ V.reports=()=>{const m=ui.month,st=monthStats(m),ps=tripsIn(m),rt=ui.repTab;
 
 V.alerts=()=>{const al=alerts();return bar(t('alerts'),String(al.length))+`<main class="stack"><div class="card">${al.length?al.map(a=>`<div class="alert ${a.lvl}" role="button" tabindex="0" data-act="open" data-type="${a.go[0]}" data-id="${a.go[1]}" style="cursor:pointer">${IC.alert}<span class="grow">${esc(a.txt)}</span></div>`).join(''):`<div class="muted">${esc(t('no_alerts'))}</div>`}</div></main>`};
 V.users=()=>bar(t('users'))+`<main class="stack"><div class="list">${S.users.map(u=>`<button class="item" data-act="user-edit" data-id="${u.id}"><span class="av">${esc(u.name.trim()[0]||'?')}</span><span class="t"><b>${esc(u.name)}</b><span>${esc(t('role_'+u.role))}</span></span></button>`).join('')}</div><button class="btn sec" data-act="user-new">${IC.plus}${esc(t('new_user'))}</button></main>`;
+function fuelHomeCard(){if(!can('pay')||!fuelOn())return'';const b=fuelBal(),low=b<=(+S.settings.fuelLow||0);
+  return`<div class="list"${low?' style="border:2px solid var(--bad)"':''}><button class="item" data-act="push" data-type="fuel"><span class="ic"${low?' style="background:var(--bad-soft);color:var(--bad)"':''}>${IC.fuel}</span><span class="t"><b>💳 ${esc(t('fuel_cards'))}${low?' · '+esc(t('fuel_low')):''}</b><span>${esc(t('fuel_balance'))}</span></span><b class="num" style="${low?'color:var(--bad)':''}">${money(b)}</b></button></div>`}
 V.fuel=()=>{const m=ui.month,b=fuelBal(),lo=+S.settings.fuelLow||0;
   const all=[...fuelTops().map(f=>({...f,kind:'topup',amount:+f.amount||0})),...fuelFills()].sort((x,y)=>(x.date||'')<(y.date||'')?-1:(x.date||'')>(y.date||'')?1:(x.kind==='topup'?-1:1));
   let run=0;for(const x of all){run=r2(run+(x.kind==='topup'?x.amount:-x.amount));x.bal=run}
