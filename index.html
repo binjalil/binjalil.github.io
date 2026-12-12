@@ -204,6 +204,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .deptsel svg{width:16px;height:16px;flex:none}.deptsel select{appearance:none;-webkit-appearance:none;background:transparent;border:0;color:inherit;font:inherit;padding:0;max-width:36vw;text-overflow:ellipsis}
 .deptsel select option{color:#111}
 .spin{width:34px;height:34px;margin:30px auto;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+
+.inv table.stmt th,.inv table.stmt td{padding:8px 5px;font-size:.8rem}
+.inv table.stmt td:first-child{min-width:0}
 </style></head><body><div id="app"></div><div id="sheet"></div><div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <script>// Languages: code, native name, direction
 const LANGS=[['ar','العربية','rtl'],['en','English','ltr'],['ur','اردو','rtl'],['hi','हिन्दी','ltr'],['bn','বাংলা','ltr']];
@@ -510,6 +513,10 @@ appr_fuel_add|شحن رصيد الديزل|Fuel top-up|||
 appr_fuel_edit|تعديل شحن الديزل|Edit fuel top-up|||
 appr_fuel_del|حذف شحن الديزل|Delete fuel top-up|||
 appr_fuel_n|{n} طلب شحن ديزل بانتظار موافقة المدير|{n} fuel top-up request(s) awaiting approval|||
+export_pdf|تصدير PDF|Export PDF|||
+period|الفترة|Period|||
+stmt_trips_n|عدد الرحلات: {n}|Trips: {n}|||
+pdf_hint|اضغط الزر، وبعدها من شاشة الطباعة اختر «حفظ PDF» أو شارك الملف (في الآيفون: افتح المعاينة بإصبعين وشاركها).|Tap the button, then choose "Save as PDF" or share from the print screen.|||
 fx_stop|إيقاف من هذا الشهر|Stop from this month|||
 fx_recur|التكرار|Repeat|||
 fx_r_monthly|🔁 يتكرر كل شهر|🔁 Every month|||
@@ -1663,15 +1670,29 @@ V.clients=()=>{const ct=ui.clientTab;let body='',add='';
   return bar(t('clients'))+`<main class="stack">${pc&&(isMgr()||needsAppr())?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">⏳ ${esc(t('appr_clients_n',{n:pc}))}</button>`:''}<div class="seg">${[['clients','clients'],['routes','routes']].map(([k,l])=>`<button data-act="client-tab" data-id="${k}" aria-pressed="${ct===k}">${esc(t(l))}</button>`).join('')}</div>${body}</main>
   ${(ct==='clients'?can('clients')||can('trips'):can('routes'))?`<button class="fab" data-act="${add}" aria-label="${esc(t('add'))}">${IC.plus}</button>`:''}`};
 
-V.client=id=>{const c=byId('clients',id);if(!c)return gone();const ps=DS.trips.filter(p=>p.clientId===id&&p.status==='delivered').sort((a,b)=>a.loadDate<b.loadDate?1:-1),T0=today();
-  const b=clientBalance(id);
+const clientTrips=(id,m)=>DS.trips.filter(p=>p.clientId===id&&p.status==='delivered'&&(!m||monthOf(p.loadDate)===m)).sort((a,b)=>a.loadDate<b.loadDate?1:-1);
+V.client=id=>{const c=byId('clients',id);if(!c)return gone();const allPs=clientTrips(id),cms=[...new Set(allPs.map(p=>monthOf(p.loadDate)).filter(Boolean))].sort().reverse();
+  if(ui.cm&&!cms.includes(ui.cm))ui.cm='';const ps=clientTrips(id,ui.cm),T0=today();
+  const b=clientBalance(id),mb=sum(ps,p=>Math.max(0,tripDue(p)));
   return bar(c.name,t(c.terms),(can('clients')||can('trips'))?`<button class="iconbtn" data-act="client-edit" aria-label="${esc(t('edit'))}">${IC.wrench}</button>`:'')+`<main class="stack">
   <div class="kpis"><div class="kpi hero"><div class="l">${esc(t('balance'))}</div><div class="v">${money(b)}</div></div><div class="kpi"><div class="l">${esc(t('trips_count'))}</div><div class="v">${int(ps.length)}</div></div><div class="kpi"><div class="l">${esc(t('credit_limit'))}</div><div class="v">${c.limit?int(c.limit):'—'}</div></div></div>
   <div class="card"><dl class="kv"><dt>${esc(t('cr'))}</dt><dd class="num">${esc(c.cr||'—')}</dd><dt>${esc(t('vat_no'))}</dt><dd class="num">${esc(c.vatNo||'—')}</dd><dt>${esc(t('contact'))}</dt><dd>${esc(c.contact||'—')}</dd><dt>${esc(t('phone'))}</dt><dd class="num">${esc(c.phone||'—')}</dd><dt>${esc(t('address'))}</dt><dd>${esc(c.address||'—')}</dd></dl></div>
-  ${sec(t('statement'),ps.length?`<div class="tablewrap"><table><thead><tr><th>${esc(t('trip_no'))}</th><th>${esc(t('date'))}</th><th>${esc(t('total_vat'))}</th><th>${esc(t('paid'))}</th><th>${esc(t('remaining'))}</th><th>${esc(t('due_date'))}</th></tr></thead><tbody>
+  ${cms.length?`<select class="search" data-ch="cm" aria-label="${esc(t('month'))}" style="font-weight:600">${[['',t('all_months')],...cms.map(m=>[m,fmonth(m)])].map(([v,l])=>`<option value="${v}" ${(ui.cm||'')===v?'selected':''}>${esc(l)}</option>`).join('')}</select>`:''}
+  ${sec(t('statement')+(ui.cm?' · '+fmonth(ui.cm):''),ps.length?`<div class="tablewrap"><table><thead><tr><th>${esc(t('trip_no'))}</th><th>${esc(t('date'))}</th><th>${esc(t('total_vat'))}</th><th>${esc(t('paid'))}</th><th>${esc(t('remaining'))}</th><th>${esc(t('due_date'))}</th></tr></thead><tbody>
    ${ps.map(p=>{const d=tripDue(p),dd=dueDateOf(p);return`<tr data-act="open" data-type="trip" data-id="${p.id}" style="cursor:pointer"><td class="num">${p.no}</td><td>${fdate(p.loadDate)}</td><td class="num">${nf(tripTotal(p))}</td><td class="num">${nf(tripPaid(p))}</td><td class="num ${d>.01?'negv':''}">${nf(Math.max(0,d))}</td><td>${d>.01&&dd<T0?pill('overdue','bad'):fdate(dd)}</td></tr>`}).join('')}</tbody>
-   <tfoot><tr><td colspan="2">${esc(t('total'))}</td><td class="num">${nf(sum(ps,tripTotal))}</td><td class="num">${nf(sum(ps,tripPaid))}</td><td class="num">${nf(b)}</td><td></td></tr></tfoot></table></div>`:emptyBox(),
-   ps.length?`<button class="btn ghost sm" data-act="csv-client">${IC.save}${esc(t('export_csv'))}</button>`:'')}</main>`};
+   <tfoot><tr><td colspan="2">${esc(t('total'))}</td><td class="num">${nf(sum(ps,tripTotal))}</td><td class="num">${nf(sum(ps,tripPaid))}</td><td class="num">${nf(ui.cm?mb:b)}</td><td></td></tr></tfoot></table></div>`:emptyBox())}
+  ${ps.length?`<div class="row"><button class="btn" data-act="stmt-pdf">${IC.printer}${esc(t('export_pdf'))}</button><button class="btn sec" data-act="csv-client">${IC.save}${esc(t('export_csv'))}</button></div>`:''}</main>`};
+V.stmt=id=>{const c=byId('clients',id)||{},s=S.settings,m=ui.cm||'',ps=clientTrips(id,m).slice().reverse();
+  const tot=sum(ps,tripTotal),paid=sum(ps,tripPaid),rem=sum(ps,p=>Math.max(0,tripDue(p)));
+  return bar(t('statement'),c.name||'',`<button class="iconbtn" data-act="print" aria-label="${esc(t('print'))}">${IC.printer}</button>`)+`<main class="stack"><div class="inv stack">
+  <div class="spread"><div><h2>${esc(s.company)}</h2><div class="small">${s.cr?esc(t('cr'))+': <span class="num">'+esc(s.cr)+'</span><br>':''}${s.vatNo?esc(t('vat_no'))+': <span class="num">'+esc(s.vatNo)+'</span><br>':''}${esc(s.address||'')} ${s.phone?'<span class="num">'+esc(s.phone)+'</span>':''}</div></div>
+   <div style="text-align:end"><b>${esc(t('statement'))}</b><br><span class="small">${esc(t('period'))}: ${m?fmonth(m):esc(t('all_months'))}<br>${esc(t('issue_date'))}: ${fdate(today())}</span></div></div>
+  <div><b>${esc(t('client'))}:</b> ${esc(c.name||'')}<br><span class="small">${c.vatNo?esc(t('vat_no'))+': <span class="num">'+esc(c.vatNo)+'</span> · ':''}${c.cr?esc(t('cr'))+': <span class="num">'+esc(c.cr)+'</span> · ':''}${esc(c.address||'')}</span></div>
+  <div class="tablewrap" style="border-color:#ddd"><table class="stmt"><thead><tr><th>${esc(t('trip'))}</th><th>${esc(t('total'))}</th><th>${esc(t('paid'))}</th><th>${esc(t('remaining'))}</th></tr></thead><tbody>
+   ${ps.map(p=>`<tr><td style="white-space:normal"><b class="num">#${p.no}</b><br><span class="xs muted">${fdate(p.loadDate)} · ${esc(p.from||'')} ← ${esc(p.to||'')}</span></td><td class="num">${nf(tripTotal(p))}</td><td class="num">${nf(tripPaid(p))}</td><td class="num">${nf(Math.max(0,tripDue(p)))}</td></tr>`).join('')}</tbody>
+   <tfoot><tr class="tot"><td>${esc(t('total'))} (${t('sar')})</td><td class="num">${nf(tot)}</td><td class="num">${nf(paid)}</td><td class="num">${nf(rem)}</td></tr></tfoot></table></div>
+  <p class="small">${esc(t('stmt_trips_n',{n:ps.length}))}${m?' · '+esc(t('balance'))+' ('+esc(t('all_months'))+'): <b class="num">'+money(clientBalance(id))+'</b>':''}</p>
+  </div><p class="muted xs noprint">${esc(t('pdf_hint'))}</p><button class="btn noprint" data-act="print">${IC.printer}${esc(t('export_pdf'))}</button></main>`};
 
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','fixed_costs',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null]];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
@@ -1879,7 +1900,8 @@ const ACT={
  'confirm-no':(id,el,e)=>{if(e.target!==el&&el.classList.contains('scrim'))return;ui.confirm=null;render()},
  'confirm-yes':()=>{const c=ui.confirm;ui.confirm=null;const r=c.fn();if(r!==false){save();}render()},
  'csv-rep':()=>{const cols=ui._repCols,rows=ui._rep||[];csv(`report-${ui.repTab}-${ui.month}.csv`,cols.map(c=>c[1]),rows.map(r=>cols.map(c=>c[0]==='n'?r.n:c[0]==='l100'?(r.l100?r.l100.toFixed(1):''):typeof r[c[0]]==='number'?r2(r[c[0]]):r[c[0]])))},
- 'csv-client':()=>{const c=byId('clients',cur().id),ps=DS.trips.filter(p=>p.clientId===c.id&&p.status==='delivered');csv(`statement-${c.name}.csv`,[t('trip_no'),t('date'),t('from'),t('to'),t('price'),t('vat'),t('total_vat'),t('paid'),t('remaining'),t('due_date')],ps.map(p=>[p.no,p.loadDate,p.from,p.to,p.price,tripVat(p),tripTotal(p),tripPaid(p),Math.max(0,tripDue(p)),dueDateOf(p)]))},
+ 'stmt-pdf':()=>push('stmt',cur().id),
+ 'csv-client':()=>{const c=byId('clients',cur().id),ps=clientTrips(c.id,ui.cm).slice().reverse();csv(`statement-${c.name}${ui.cm?'-'+ui.cm:''}.csv`,[t('trip_no'),t('date'),t('from'),t('to'),t('price'),t('vat'),t('total_vat'),t('paid'),t('remaining'),t('due_date')],ps.map(p=>[p.no,p.loadDate,p.from,p.to,p.price,tripVat(p),tripTotal(p),tripPaid(p),Math.max(0,tripDue(p)),dueDateOf(p)]))},
  'backup':async()=>{const photos={};if(idb){const ids=[];JSON.stringify(S).replace(/"(ph_[a-z0-9]+)"/g,(m,id)=>ids.push(id));for(const id of ids)photos[id]=await photoGet(id)}
    downloadText(`backup-${today()}.json`,JSON.stringify({app:'naql',S,photos}),'application/json');toast(t('backup_done'))},
  'reset':()=>{if(!guard('*'))return;ui.confirm={msg:t('wipe_data'),sub:t('wipe_confirm'),ok:t('wipe_data'),fn:()=>{S=emptyState(S.settings,S.users);clearPhotos();log(t('wipe_data'));ui.stack=[];ui.tab='home'}};render()},
@@ -1900,6 +1922,7 @@ document.addEventListener('change',async e=>{const el=e.target;
   if(el.dataset.fk&&ui.sheet){ui.form[el.dataset.fk]=el.value;const f=ui.sheet.fields.find(x=>x.k===el.dataset.fk);
     if(f&&f.onch)f.onch(ui.form);if(el.tagName==='SELECT')renderSheet();else if(f&&f.onch){for(const i of document.querySelectorAll('#sheet [data-fk]'))if(i!==el&&i.tagName==='INPUT'&&ui.form[i.dataset.fk]!==undefined)i.value=ui.form[i.dataset.fk]}return}
   if(el.dataset.ch==='tm'){ui.tm=el.value;render();return}
+  if(el.dataset.ch==='cm'){ui.cm=el.value;render();return}
   if(el.dataset.ch==='month'){if(el.value){ui.month=el.value;render()}return}
   if(el.dataset.photos){const files=[...(el.files||[])];if(!files.length)return;if(!idb)await idbOpen();const k=el.dataset.photos;ui.form[k]=Array.isArray(ui.form[k])?ui.form[k]:[];
     for(const file of files){const data=await shrink(file);if(!data)continue;const id='ph_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await photoPut(id,data);photoCache[id]=data;if(CL.ses)phQueue(id);ui.form[k].push(id)}
