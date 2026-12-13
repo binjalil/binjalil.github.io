@@ -30,8 +30,8 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f);fo
 button,input,select,textarea{font:inherit;color:inherit}
 .num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
 /* the app scrolls inside #app (not the page), so iPhone keeps the bottom bar fixed in place */
-html,body{height:100%;overflow:hidden}
-#app{max-width:760px;margin:0 auto;height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;padding-bottom:calc(76px + env(safe-area-inset-bottom));box-sizing:border-box}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+#app{position:fixed;top:0;bottom:0;left:0;right:0;max-width:760px;margin:0 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;padding-bottom:calc(76px + env(safe-area-inset-bottom));box-sizing:border-box}
 .tabbar{transform:translateZ(0)}
 .appbar{position:sticky;top:0;z-index:20;background:var(--accent);color:var(--accent-ink);padding:calc(10px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;gap:10px}
 .appbar h1{margin:0;font-size:1.12rem;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -166,7 +166,7 @@ tfoot td{font-weight:700;background:var(--sunk)}
   body{background:#fff}
   .appbar,.tabbar,.fab,.noprint,.toast{display:none!important}
   html,body{height:auto;overflow:visible}
-  #app{padding:0;max-width:none;height:auto;overflow:visible}
+  #app{position:static;padding:0;max-width:none;height:auto;overflow:visible}
   main{padding:0}
   .inv{border:0;padding:0}
 }
@@ -1248,6 +1248,15 @@ function sheetOK(){const o=ui.sheet;if(!o)return;const fields=o.fields.filter(f=
   closeSheet();save();render();toast(t('saved'))}
 
 /* ---------- navigation ---------- */
+// iPhone sometimes leaves the page itself scrolled (after the keyboard, camera or going to background),
+// which pushes the bottom bar up and leaves an empty gap; the page should never scroll, only #app does.
+const fixVP=()=>{if(window.scrollY||document.documentElement.scrollTop||document.body.scrollTop){window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0}};
+window.addEventListener('scroll',fixVP,{passive:true});
+document.addEventListener('focusout',()=>setTimeout(fixVP,80));
+window.addEventListener('pageshow',()=>setTimeout(fixVP,80));
+window.addEventListener('orientationchange',()=>setTimeout(fixVP,300));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(fixVP,80)});
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>setTimeout(fixVP,80));
 const toTop=()=>{const a=document.getElementById('app');if(a)a.scrollTop=0;window.scrollTo(0,0)};
 function go(tab){ui.tab=tab;ui.stack=[];render();toTop()}
 function push(type,id){ui.stack.push({type,id});render();toTop()}
