@@ -598,6 +598,8 @@ appr_pay_add|إضافة دفعة|Add payment|||
 appr_pay_edit|تعديل دفعة|Edit payment|||
 appr_exp_edit|تعديل مصروف رحلة|Edit trip expense|||
 appr_exp_del|حذف مصروف رحلة|Delete trip expense|||
+appr_maint_edit|تعديل صيانة شاحنة|Edit truck maintenance|||
+appr_maint_del|حذف صيانة شاحنة|Delete truck maintenance|||
 appr_pay_del|حذف دفعة|Delete payment|||
 appr_client_add|إضافة عميل|Add client|||
 appr_client_edit|تعديل عميل|Edit client|||
@@ -1094,8 +1096,8 @@ const apprVisible=()=>(S.approvals||[]).filter(a=>isMgr()||a.byId===(SES&&SES.id
 function submitAppr(o){(S.approvals=S.approvals||[]).push({id:uid('a'),status:'pending',by:SES.name,byId:SES.id,at:nowISO(),...o});
   log(`${t('appr_req')}: ${apprTitle(o)}${o.label?' · '+o.label:''}`);setTimeout(()=>toast(t('appr_sent')),50)}
 const apprTitle=a=>t('appr_'+a.kind+'_'+a.op);
-function apprDiff(a){const fl={pay:[['amount','amount'],['date','date'],['method','method'],['ref','ref'],['bank','bank']],client:[['name','name'],['cr','cr'],['vatNo','vat_no'],['contact','contact'],['phone','phone'],['address','address'],['terms','terms'],['days','credit_days'],['limit','credit_limit']],fuel:[['amount','amount'],['date','date'],['ref','ref'],['note','notes']],exp:[['type','ex_type'],['amount','amount'],['date','date'],['pay','fuel_pay'],['liters','liters_n'],['station','station'],['desc','desc']],fixed:[['cat','category'],['recur','fx_recur'],['month','month'],['until','fx_until_l'],['amount','amount'],['truckId','applies_to'],['note','notes']]}[a.kind]||[];
-  const fmt=(k,v)=>v===undefined||v===null||v===''?'—':k==='method'||k==='terms'||k==='cat'||(a.kind==='exp'&&k==='type')?t(v):a.kind==='exp'&&k==='pay'?t('fuel_pay_'+v):k==='truckId'?(v?plateOf(v):t('general')):k==='amount'||k==='limit'?moneyT(v):k==='date'?fdate(v):k==='month'||k==='until'?fmonth(v):k==='recur'?t(v==='monthly'?'fx_r_monthly':'fx_r_once'):String(v);
+function apprDiff(a){const fl={pay:[['amount','amount'],['date','date'],['method','method'],['ref','ref'],['bank','bank']],client:[['name','name'],['cr','cr'],['vatNo','vat_no'],['contact','contact'],['phone','phone'],['address','address'],['terms','terms'],['days','credit_days'],['limit','credit_limit']],fuel:[['amount','amount'],['date','date'],['ref','ref'],['note','notes']],maint:[['part','maint_part'],['type','ex_type'],['date','date'],['cost','amount'],['odo','odometer'],['workshop','workshop'],['note','notes']],exp:[['type','ex_type'],['amount','amount'],['date','date'],['pay','fuel_pay'],['liters','liters_n'],['station','station'],['desc','desc']],fixed:[['cat','category'],['recur','fx_recur'],['month','month'],['until','fx_until_l'],['amount','amount'],['truckId','applies_to'],['note','notes']]}[a.kind]||[];
+  const fmt=(k,v)=>v===undefined||v===null||v===''?'—':k==='method'||k==='terms'||k==='cat'||((a.kind==='exp'||a.kind==='maint')&&k==='type')?t(v):a.kind==='maint'&&k==='part'?t(v==='trailer'?'trailer_part':'head'):k==='cost'?moneyT(v):a.kind==='exp'&&k==='pay'?t('fuel_pay_'+v):k==='truckId'?(v?plateOf(v):t('general')):k==='amount'||k==='limit'?moneyT(v):k==='date'?fdate(v):k==='month'||k==='until'?fmonth(v):k==='recur'?t(v==='monthly'?'fx_r_monthly':'fx_r_once'):String(v);
   return fl.map(([k,l])=>{const b=a.before?a.before[k]:undefined,n=a.after?a.after[k]:undefined;
     if(a.op==='edit'){if(String(b??'')===String(n??''))return'';return`<div class="spread small"><span class="muted">${esc(t(l))}</span><span><s class="muted">${esc(fmt(k,b))}</s> ← <b>${esc(fmt(k,n))}</b></span></div>`}
     const v=a.op==='del'?b:n;if(v===undefined||v===null||v==='')return'';return`<div class="spread small"><span class="muted">${esc(t(l))}</span><b>${esc(fmt(k,v))}</b></div>`}).join('')}
@@ -1107,6 +1109,9 @@ function applyAppr(a){const miss=()=>{a.status='rejected';a.note=t('appr_missing
     if(a.op==='edit'){Object.assign(x,a.after);if(x.type==='ex_tyre'&&x.tyreId){const ty=byId('tyres',x.tyreId);if(ty)ty.status=x.action==='replace'?'ty_replaced':'ty_repaired'}
       if(x.type==='ex_diesel'&&+x.odo){const trk=byId('trucks',p.truckId);if(trk&&+x.odo>+trk.odo)trk.odo=+x.odo}}
     else p.expenses=p.expenses.filter(y=>y.id!==a.expId)}
+  else if(a.kind==='maint'){const x=(S.maint||[]).find(y=>y.id===a.maintId);if(!x)return miss();
+    if(a.op==='edit'){Object.assign(x,a.after);const trk=byId('trucks',x.truckId);if(trk&&+x.odo>(+trk.odo||0))trk.odo=+x.odo}
+    else S.maint=S.maint.filter(y=>y.id!==a.maintId)}
   else if(a.kind==='client'){if(a.op==='add'){if(!S.clients.some(c=>c.id===a.after.id))S.clients.push({...a.after})}
     else{const c=byId('clients',a.clientId);if(!c)return miss();Object.assign(c,a.after)}}
   else if(a.kind==='fuel'){if(a.op==='add'){if(!S.fuel.some(f=>f.id===a.after.id))S.fuel.push({...a.after})}
@@ -1345,13 +1350,14 @@ function truckForm(x){if(!guard('fleet'))return;const isNew=!x;
      if(isNew){const n={id:uid('t'),dept:defDept(),...v,docs};if(n.lastService==='')n.lastService=n.odo;S.trucks.push(n);log(`+ ${t('truck')} ${n.plate}`)}else{Object.assign(x,v,{docs});log(`${t('edit')} ${t('truck')} ${x.plate}`)}}})}
 
 function accBox(a,type){return`<div class="note spread"><span>${esc(t('login_state'))}: ${pill(accState(a),accState(a)==='acc_active'?'good':'warn')}</span><button class="btn ghost sm" data-act="acc-reset" data-type="${type}" data-id="${a.id}">${esc(t('reset_login'))}</button></div>`}
-function maintForm(trk,x){if(!can('fleet')&&!can('expenses'))return toast(t('not_allowed'),'bad');const isNew=!x;
-  openForm({title:isNew?t('maint_new')+' · '+trk.plate:t(x.type),values:x?{...x}:{part:'head',type:'mt_service',date:today(),odo:tOdo(trk)},del:!isNew&&(isMgr()||can('fleet')),
+function maintForm(trk,x){if(!can('fleet')&&!can('expenses')&&!needsAppr())return toast(t('not_allowed'),'bad');const isNew=!x;
+  openForm({title:isNew?t('maint_new')+' · '+trk.plate:t(x.type),values:x?{...x}:{part:'head',type:'mt_service',date:today(),odo:tOdo(trk)},del:!isNew&&(isMgr()||can('fleet')||needsAppr()),
    fields:[{k:'part',l:t('maint_part'),type:'select',opts:[['head',t('head')],['trailer',t('trailer_part')]],empty:false},{k:'type',l:t('ex_type'),type:'select',opts:MT_TYPES.map(k=>[k,t(k)]),empty:false},
     {k:'date',l:t('date'),type:'date',req:true},{k:'cost',l:t('amount'),type:'number',req:true,min:0},{k:'odo',l:t('odometer'),type:'number',min:0},{k:'workshop',l:t('workshop')},
     {k:'note',l:t('notes'),type:'textarea',full:true},{k:'photos',l:t('invoice_photo'),type:'photos',full:true}],
-   onDel:()=>{S.maint=S.maint.filter(y=>y.id!==x.id)},
-   onSave:v=>{if(isNew)S.maint.push({id:uid('m'),truckId:trk.id,dept:trk.dept,...v});else Object.assign(x,v);
+   onDel:()=>{if(needsAppr()){submitAppr({kind:'maint',op:'del',maintId:x.id,before:{...x},dept:trk.dept||null,label:trk.plate});return}S.maint=S.maint.filter(y=>y.id!==x.id)},
+   onSave:v=>{if(!isNew&&needsAppr()){submitAppr({kind:'maint',op:'edit',maintId:x.id,before:{...x},after:{...v},dept:trk.dept||null,label:trk.plate});return}
+     if(isNew)S.maint.push({id:uid('m'),truckId:trk.id,dept:trk.dept,...v});else Object.assign(x,v);
      if(+v.odo>(+trk.odo||0))trk.odo=+v.odo;if(v.type==='mt_service'&&v.part==='head'&&+v.odo)trk.lastService=+v.odo;
      log(`${t('maint_log')}: ${trk.plate} · ${t(v.type)} · ${nf(v.cost,0)}`)}})}
 function driverForm(x){if(!guard('fleet'))return;const isNew=!x;
@@ -1667,7 +1673,7 @@ V.truck=id=>{const x=byId('trucks',id);if(!x)return gone();const m=ui.month,ps=t
    <dt>${esc(t('service_every'))}</dt><dd>${int(x.serviceEvery||0)} · ${esc(t('last_service'))} ${int(x.lastService||0)}</dd><dt>${esc(t('ownership'))}</dt><dd>${esc(t(x.own))}${x.own==='own_loan'?' · '+money(x.installment):''}</dd><dt>${esc(t('ins_annual'))}</dt><dd>${money(x.insAnnual)}</dd>
    <dt>${esc(t('drivers'))}</dt><dd>${esc(truckDrivers(id).map(d=>d.name).join('، ')||'—')}</dd></dl>${can('fleet')?`<button class="btn sec sm" data-act="truck-service">${IC.wrench}${esc(t('record_service'))}</button>`:''}</div>`)}
   ${(()=>{const ms=(S.maint||[]).filter(y=>y.truckId===id).sort((a,b)=>a.date<b.date?1:-1),inM=ms.filter(y=>monthOf(y.date)===m);
-    return sec(t('maint_log'),`${inM.length?`<p class="muted small" style="margin:0 0 6px">${esc(t('maint_month'))}: <b class="num">${money(mt)}</b> · ${esc(t('head'))} <span class="num">${nf(sum(inM.filter(y=>y.part==='head'),y=>+y.cost||0),0)}</span> · ${esc(t('trailer_part'))} <span class="num">${nf(sum(inM.filter(y=>y.part==='trailer'),y=>+y.cost||0),0)}</span></p>`:''}<div class="list">${ms.slice(0,30).map(y=>`<button class="item" data-act="maint-edit" data-id="${y.id}"><span class="ic">${IC.wrench}</span><span class="t"><b>${esc(t(y.type))} · ${esc(t(y.part==='trailer'?'trailer_part':'head'))}</b><span>${fdate(y.date)}${y.workshop?' · '+esc(y.workshop):''}</span></span><b class="num">${nf(y.cost,0)}</b></button>`).join('')||emptyBox()}</div>`,can('fleet')||can('expenses')?`<button class="btn sec sm" data-act="maint-new">${IC.plus}${esc(t('add'))}</button>`:'')})()}
+    return sec(t('maint_log'),`${inM.length?`<p class="muted small" style="margin:0 0 6px">${esc(t('maint_month'))}: <b class="num">${money(mt)}</b> · ${esc(t('head'))} <span class="num">${nf(sum(inM.filter(y=>y.part==='head'),y=>+y.cost||0),0)}</span> · ${esc(t('trailer_part'))} <span class="num">${nf(sum(inM.filter(y=>y.part==='trailer'),y=>+y.cost||0),0)}</span></p>`:''}<div class="list">${ms.slice(0,30).map(y=>`<button class="item" data-act="maint-edit" data-id="${y.id}"><span class="ic">${IC.wrench}</span><span class="t"><b>${esc(t(y.type))} · ${esc(t(y.part==='trailer'?'trailer_part':'head'))}</b><span>${fdate(y.date)}${y.workshop?' · '+esc(y.workshop):''}</span></span><b class="num">${nf(y.cost,0)}</b></button>`).join('')||emptyBox()}</div>`,can('fleet')||can('expenses')||needsAppr()?`<button class="btn sec sm" data-act="maint-new">${IC.plus}${esc(t('add'))}</button>`:'')})()}
   ${sec(t('trips'),ps.length?`<div class="list">${ps.slice().reverse().map(tripItem).join('')}</div>`:emptyBox())}
   ${sec(t('tyres'),`<div class="list">${S.tyres.filter(y=>y.truckId===id).map(y=>`<button class="item" data-act="tyre-edit" data-id="${y.id}"><span class="ic">${IC.tyre}</span><span class="t"><b>${esc(y.pos)}</b><span>${esc(y.brand||'')} · <span class="num">${nf(Math.max(0,(+x.odo)-(+y.odo||0)),0)}</span> ${t('km')}</span></span>${pill(y.status,y.status==='ty_ok'?'good':y.status==='ty_repaired'?'warn':'bad')}</button>`).join('')||emptyBox()}</div>`,can('fleet')?`<button class="btn sec sm" data-act="tyre-new" data-id="${id}">${IC.plus}${esc(t('add'))}</button>`:'')}
   </main>`};
@@ -1744,7 +1750,7 @@ V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','fixed_costs',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null]];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797335198</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797336047</p></main>`};
 
 V.fixed=()=>{const m=ui.month,list=fixedIn(m);
   const autoRows=DS.trucks.filter(x=>x.status!=='ts_stopped').map(x=>`<tr><td>${esc(x.plate)}</td><td class="num">${nf((+x.insAnnual||0)/12)}</td><td class="num">${nf(x.own==='own_loan'?x.installment:0)}</td><td class="num">${nf(sum(truckDrivers(x.id),d=>(+d.salary||0)+(+d.allow||0)))}</td><td class="num"><b>${nf(truckFixed(x.id,m))}</b></td><td class="num">${int(tripsIn(m,p=>p.truckId===x.id).length)}</td></tr>`).join('');
@@ -1818,7 +1824,7 @@ V.settings=()=>bar(t('settings'))+`<main class="stack">
 
 /* ---------- render ---------- */
 const NAVS={manager:[['home','home',IC.home],['trips','trips',IC.route],['fleet','fleet',IC.truck],['clients','clients',IC.users],['more','more',IC.grid]],
- accountant:[['home','home',IC.home],['trips','trips',IC.route],['clients','clients',IC.users],['more','more',IC.grid]],
+ accountant:[['home','home',IC.home],['trips','trips',IC.route],['fleet','fleet',IC.truck],['clients','clients',IC.users],['more','more',IC.grid]],
  dispatcher:[['home','home',IC.home],['trips','trips',IC.route],['fleet','fleet',IC.truck],['clients','clients',IC.users],['more','more',IC.grid]],
  driver:[['home','requests',IC.clipboard],['trips','my_trips',IC.route],['more','more',IC.grid]]};
 function applyLang(){const l=LANGS.find(x=>x[0]===LANG)||LANGS[0];document.documentElement.lang=l[0];document.documentElement.dir=l[2];document.title=t('appName');
