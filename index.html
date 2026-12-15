@@ -350,6 +350,7 @@ paid|المدفوع|Paid|ادا شدہ|भुगतान|পরিশোধি�
 remaining|المتبقي|Remaining|باقی|शेष|বাকি
 trip_profit|صافي ربح الرحلة|Trip net profit|سفر کا خالص منافع|ट्रिप का शुद्ध लाभ|ট্রিপের নিট লাভ
 var_costs|مصاريف الرحلة|Trip expenses|سفر کے اخراجات|ट्रिप खर्च|ট্রিপের খরচ
+var_costs_all|المصاريف المتغيرة|Variable costs|متغیر اخراجات|परिवर्तनीय खर्च|পরিবর্তনশীল খরচ
 fixed_share|حصة التكاليف الثابتة|Share of fixed costs|مقررہ اخراجات کا حصہ|स्थिर लागत का हिस्सा|স্থির খরচের অংশ
 trucks|الشاحنات|Trucks|ٹرک|ट्रक|ট্রাক
 drivers|السائقين|Drivers|ڈرائیور|ड्राइवर|চালক
@@ -769,6 +770,14 @@ rep_plate|لوحة الشاحنة|Truck plate
 rep_no|رقم|No.
 rep_rev|الايراد|Revenue
 rep_exp|مصروف الرحلات|Trip expenses
+rep_maint|الصيانة|Maintenance
+rep_price|سعر الحمولة|Price
+rep_exp_types|المصاريف حسب النوع|Expenses by type
+rep_maint_item|الصيانة|Maintenance item
+rep_cost|المبلغ|Cost
+rep_no_maint|ما فيه صيانة هذا الشهر|No maintenance this month
+rep_kind|النوع|Type
+maint_short|صيانة|Maint.
 rep_net|الصافي|Net
 rep_text|نص التقرير (تقدر تعدّل عليه)|Report text (editable)
 share|مشاركة|Share
@@ -1413,7 +1422,9 @@ function settingsForm(){if(!guard('*'))return;
 function truckReportText(id,m){const x=byId('trucks',id),ps=tripsIn(m,p=>p.truckId===id).sort((a,b)=>a.no-b.no);
   const n=v=>String(Math.round(v*100)/100);const drv=[...new Set(ps.map(p=>p.driverId&&driverName(p.driverId)).filter(Boolean))];
   const rev=sum(ps,p=>+p.price||0),ex=sum(ps,tripExp);
-  return `${t('rep_trips_of')} ${drv.join(' و ')||'—'} - ${t('rep_plate')} ${x.plate}\n${t('rep_no')} ${ps.map(p=>p.no).join(' - ')}\n\n${t('rep_rev')} ${n(rev)}\n${t('rep_exp')} ${n(ex)}\n\n${t('rep_net')}\n${n(rev-ex)}`}
+  const ms=maintIn(m,id).sort((a,b)=>a.date<b.date?-1:1),mt=sum(ms,y=>+y.cost||0),fx=truckFixed(id,m);
+  const mtxt=ms.length?`\n\n${t('rep_maint')} ${n(mt)}\n${ms.map(y=>`• ${fdate(y.date)} - ${t(y.type)} (${t(y.part==='trailer'?'trailer_part':'head')})${y.workshop?' - '+y.workshop:''}: ${n(+y.cost||0)}`).join('\n')}`:'';
+  return `${t('rep_trips_of')} ${drv.join(' و ')||'—'} - ${t('rep_plate')} ${x.plate}\n${t('rep_no')} ${ps.map(p=>p.no).join(' - ')||'—'}\n\n${t('rep_rev')} ${n(rev)}\n${t('rep_exp')} ${n(ex)}${mtxt}${fx?`\n\n${t('fixed_costs')} ${n(fx)}`:''}\n\n${t('rep_net')}\n${n(rev-ex-mt-fx)}`}
 function truckReport(){const id=cur().id;const txt=truckReportText(id,ui.month);
   openForm({title:t('truck_report')+' · '+fmonth(ui.month),values:{txt},noFocus:true,fields:[{k:'txt',l:t('rep_text'),type:'textarea',full:true,rows:8}],ok:t('share'),
     onSave:v=>{const s=v.txt||txt;if(navigator.share){navigator.share({text:s}).catch(()=>{})}else{window.open('https://wa.me/?text='+encodeURIComponent(s),'_blank')}}})}
@@ -1648,9 +1659,9 @@ V.truck=id=>{const x=byId('trucks',id);if(!x)return gone();const m=ui.month,ps=t
   return bar(x.plate,[x.make,x.model,x.year].filter(Boolean).join(' '),can('fleet')?`<button class="iconbtn" data-act="truck-edit" aria-label="${esc(t('edit'))}">${IC.wrench}</button>`:'')+`<main class="stack">
   <div class="row"><input type="month" class="search" style="max-width:200px" value="${m}" data-ch="month" aria-label="${esc(t('month'))}">${pill(tStatus(x),TRUCK_ST[tStatus(x)])}</div>
   <div class="kpis"><div class="kpi"><div class="l">${esc(t('trips_count'))}</div><div class="v">${int(ps.length)}</div></div>${can('finance')?`<div class="kpi"><div class="l">${esc(t('net_profit'))}</div><div class="v ${rev-ex-fx<0?'negv':''}">${int(rev-ex-fx)} <small>${t('sar')}</small></div></div>
-   <div class="kpi"><div class="l">${esc(t('revenue'))}</div><div class="v">${int(rev)} <small>${t('sar')}</small></div></div><div class="kpi"><div class="l">${esc(t('var_costs'))}</div><div class="v">${int(ex)} <small>${t('sar')}</small></div></div>
+   <div class="kpi"><div class="l">${esc(t('revenue'))}</div><div class="v">${int(rev)} <small>${t('sar')}</small></div></div><div class="kpi"><div class="l">${esc(t(mt?'var_costs_all':'var_costs'))}</div><div class="v">${int(ex)} <small>${t('sar')}</small></div>${mt?`<div class="small muted" style="margin-top:2px">${esc(t('trips'))} <span class="num">${int(ex-mt)}</span> · ${esc(t('maint_short'))} <span class="num">${int(mt)}</span></div>`:''}</div>
    <div class="kpi"><div class="l">${esc(t('fixed_costs'))}</div><div class="v">${int(fx)} <small>${t('sar')}</small></div></div>`:''}<div class="kpi"><div class="l">${esc(t('l100'))}</div><div class="v">${km?nf(lit/km*100,1):'—'}</div></div></div>
-   ${can('finance')&&ps.length?`<button class="btn sec" data-act="truck-report">📋 ${esc(t('truck_report'))}</button>`:''}
+   ${can('finance')&&(ps.length||mt)?`<button class="btn sec" data-act="truck-report">📋 ${esc(t('truck_report'))}</button>`:''}
   ${sec(t('documents'),`<div class="card"><dl class="kv">${['istimara','insurance','inspection','opcard'].map(docRow).join('')}</dl></div>`)}
   ${sec(t('general_info'),`<div class="card stack"><dl class="kv"><dt>${esc(t('trailer'))}</dt><dd>${esc(t(x.trailer))}</dd><dt>${esc(t('capacity'))}</dt><dd class="num">${esc(x.cap||'—')}</dd><dt>${esc(t('odometer'))}</dt><dd>${int(tOdo(x))}</dd>
    <dt>${esc(t('service_every'))}</dt><dd>${int(x.serviceEvery||0)} · ${esc(t('last_service'))} ${int(x.lastService||0)}</dd><dt>${esc(t('ownership'))}</dt><dd>${esc(t(x.own))}${x.own==='own_loan'?' · '+money(x.installment):''}</dd><dt>${esc(t('ins_annual'))}</dt><dd>${money(x.insAnnual)}</dd>
@@ -1702,10 +1713,38 @@ V.stmt=id=>{const c=byId('clients',id)||{},s=S.settings,m=ui.cm||'',ps=clientTri
   <p class="small">${esc(t('stmt_trips_n',{n:ps.length}))}${m?' · '+esc(t('balance'))+' ('+esc(t('all_months'))+'): <b class="num">'+money(clientBalance(id))+'</b>':''}</p>
   </div><p class="muted xs noprint">${esc(t('pdf_hint'))}</p><button class="btn noprint" data-act="print">${IC.printer}${esc(t('export_pdf'))}</button></main>`};
 
+V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn(m,p=>p.truckId===id).sort((a,b)=>a.no-b.no);
+  const ms=maintIn(m,id).sort((a,b)=>a.date<b.date?-1:1),mt=sum(ms,y=>+y.cost||0),rev=sum(ps,p=>+p.price||0),ex=sum(ps,tripExp),fx=truckFixed(id,m),net=rev-ex-mt-fx;
+  const km=sum(ps,tripKm),lit=sum(ps,p=>sum(p.expenses.filter(e=>e.type==='ex_diesel'),e=>e.liters||0));
+  const drv=[...new Set(ps.map(p=>p.driverId&&driverName(p.driverId)).filter(Boolean))];
+  const byT={};ps.forEach(p=>p.expenses.forEach(e=>{byT[e.type]=(byT[e.type]||0)+(+e.amount||0)}));
+  const row=(l,v,cls)=>`<tr${cls?` class="${cls}"`:''}><td>${l}</td><td class="num">${v}</td></tr>`;
+  return bar(t('truck_report'),(x.plate||'')+' · '+fmonth(m),`<button class="iconbtn" data-act="print" aria-label="${esc(t('print'))}">${IC.printer}</button>`)+`<main class="stack"><div class="inv stack">
+  <div class="spread"><div><h2>${esc(s.company)}</h2><div class="small">${s.cr?esc(t('cr'))+': <span class="num">'+esc(s.cr)+'</span><br>':''}${esc(s.address||'')} ${s.phone?'<span class="num">'+esc(s.phone)+'</span>':''}</div></div>
+   <div style="text-align:end"><b>${esc(t('truck_report'))}</b><br><span class="small">${esc(t('period'))}: ${fmonth(m)}<br>${esc(t('issue_date'))}: ${fdate(today())}</span></div></div>
+  <div><b>${esc(t('truck'))}:</b> <span class="num">${esc(x.plate||'')}</span> ${esc([x.make,x.model,x.year].filter(Boolean).join(' '))}<br><span class="small">${esc(t('drivers'))}: ${esc(drv.join('، ')||'—')}</span></div>
+  <h3 style="margin:6px 0 0">${esc(t('rep_summary'))}</h3>
+  <div class="tablewrap" style="border-color:#ddd"><table class="stmt"><tbody>
+   ${row(esc(t('trips_count')),int(ps.length))}${row(esc(t('revenue')),nf(rev))}${row('− '+esc(t('var_costs')),nf(ex))}${row('− '+esc(t('rep_maint')),nf(mt))}${row('− '+esc(t('fixed_costs')),nf(fx))}</tbody>
+   <tfoot><tr class="tot"><td>${esc(t('net_profit'))} (${t('sar')})</td><td class="num">${nf(net)}</td></tr></tfoot></table></div>
+  ${km?`<p class="small">${esc(t('km'))}: <span class="num">${int(km)}</span> · ${esc(t('l100'))}: <span class="num">${nf(lit/km*100,1)}</span></p>`:''}
+  <h3 style="margin:6px 0 0">${esc(t('trips'))}</h3>
+  ${ps.length?`<div class="tablewrap" style="border-color:#ddd"><table class="stmt"><thead><tr><th>${esc(t('trip'))}</th><th>${esc(t('rep_price'))}</th><th>${esc(t('expenses'))}</th><th>${esc(t('rep_net'))}</th></tr></thead><tbody>
+   ${ps.map(p=>`<tr><td style="white-space:normal"><b class="num">#${p.no}</b><br><span class="xs muted">${fdate(p.loadDate)} · ${esc(p.from||'')} ← ${esc(p.to||'')}${p.driverId?' · '+esc(driverName(p.driverId)):''}</span></td><td class="num">${nf(p.price)}</td><td class="num">${nf(tripExp(p))}</td><td class="num">${nf((+p.price||0)-tripExp(p))}</td></tr>`).join('')}</tbody>
+   <tfoot><tr class="tot"><td>${esc(t('total'))}</td><td class="num">${nf(rev)}</td><td class="num">${nf(ex)}</td><td class="num">${nf(rev-ex)}</td></tr></tfoot></table></div>`:`<p class="small muted">—</p>`}
+  ${Object.keys(byT).length?`<h3 style="margin:6px 0 0">${esc(t('rep_exp_types'))}</h3><div class="tablewrap" style="border-color:#ddd"><table class="stmt"><tbody>${Object.entries(byT).map(([k,v])=>row(esc(t(k)),nf(v))).join('')}</tbody></table></div>`:''}
+  <h3 style="margin:6px 0 0">${esc(t('maint_log'))}</h3>
+  ${ms.length?`<div class="tablewrap" style="border-color:#ddd"><table class="stmt"><thead><tr><th>${esc(t('date'))}</th><th>${esc(t('rep_maint_item'))}</th><th>${esc(t('rep_cost'))}</th></tr></thead><tbody>
+   ${ms.map(y=>`<tr><td class="num">${fdate(y.date)}</td><td style="white-space:normal">${esc(t(y.type))} · ${esc(t(y.part==='trailer'?'trailer_part':'head'))}${y.workshop?`<br><span class="xs muted">${esc(y.workshop)}</span>`:''}${y.note?`<br><span class="xs muted">${esc(y.note)}</span>`:''}</td><td class="num">${nf(y.cost)}</td></tr>`).join('')}</tbody>
+   <tfoot><tr class="tot"><td colspan="2">${esc(t('total'))} · ${esc(t('head'))} ${nf(sum(ms.filter(y=>y.part!=='trailer'),y=>+y.cost||0))} · ${esc(t('trailer_part'))} ${nf(sum(ms.filter(y=>y.part==='trailer'),y=>+y.cost||0))}</td><td class="num">${nf(mt)}</td></tr></tfoot></table></div>`:`<p class="small muted">${esc(t('rep_no_maint'))}</p>`}
+  </div><p class="muted xs noprint">${esc(t('pdf_hint'))}</p>
+  <div class="row noprint"><button class="btn" data-act="print">${IC.printer}${esc(t('export_pdf'))}</button><button class="btn sec" data-act="csv-truck">${IC.save}${esc(t('export_csv'))}</button></div>
+  <button class="btn ghost noprint" data-act="truck-share">${esc(t('share'))} (WhatsApp)</button></main>`};
+
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','fixed_costs',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null]];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797334280</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797335198</p></main>`};
 
 V.fixed=()=>{const m=ui.month,list=fixedIn(m);
   const autoRows=DS.trucks.filter(x=>x.status!=='ts_stopped').map(x=>`<tr><td>${esc(x.plate)}</td><td class="num">${nf((+x.insAnnual||0)/12)}</td><td class="num">${nf(x.own==='own_loan'?x.installment:0)}</td><td class="num">${nf(sum(truckDrivers(x.id),d=>(+d.salary||0)+(+d.allow||0)))}</td><td class="num"><b>${nf(truckFixed(x.id,m))}</b></td><td class="num">${int(tripsIn(m,p=>p.truckId===x.id).length)}</td></tr>`).join('');
@@ -1812,7 +1851,13 @@ function csv(name,head,rows){downloadText(name,'﻿'+[head,...rows].map(r=>r.map
 
 /* ---------- actions ---------- */
 const ACT={
- 'truck-report':()=>truckReport(),
+ 'truck-report':()=>push('truckRep',cur().id),
+ 'truck-share':()=>truckReport(),
+ 'csv-truck':()=>{const id=cur().id,x=byId('trucks',id),m=ui.month,ps=tripsIn(m,p=>p.truckId===id).sort((a,b)=>a.no-b.no),ms=maintIn(m,id);
+   csv(`truck-${x.plate}-${m}.csv`,[t('rep_kind'),t('trip_no'),t('date'),t('from'),t('to'),t('driver'),t('rep_price'),t('expenses'),t('rep_net')],
+    [...ps.map(p=>[t('trip'),p.no,p.loadDate,p.from,p.to,p.driverId?driverName(p.driverId):'',p.price,tripExp(p),(+p.price||0)-tripExp(p)]),
+     ...ms.map(y=>[t('rep_maint'),'',y.date,t(y.type)+' · '+t(y.part==='trailer'?'trailer_part':'head'),y.workshop||'','','',+y.cost||0,-(+y.cost||0)]),
+     [t('fixed_costs'),'','','','','','',truckFixed(id,m),-truckFixed(id,m)]])},
  'push-on':()=>pushEnable(),
  'fuel-new':()=>fuelForm(null),'fuel-edit':id=>fuelForm((S.fuel||[]).find(f=>f.id===id)),
  'fuel-low':()=>{if(!isMgr())return;openForm({title:t('fuel_low_l'),values:{fuelLow:+S.settings.fuelLow||0},fields:[{k:'fuelLow',l:t('fuel_low_l')+' ('+t('sar')+')',type:'number',min:0,req:true}],onSave:v=>{S.settings.fuelLow=+v.fuelLow||0}})},
