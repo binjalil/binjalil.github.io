@@ -602,6 +602,10 @@ pick_range|من تاريخ إلى تاريخ|Date range|تاریخ سے تاری
 range_lbl|من {f} إلى {t}|{f} – {t}|{f} سے {t} تک|{f} से {t} तक|{f} থেকে {t}
 from_date|من تاريخ|From|سے|से|থেকে
 to_date|إلى تاريخ|To|تک|तक|পর্যন্ত
+collected_m|المحصّل من رحلات الشهر|Collected (this month's trips)|اس ماہ کے سفروں سے وصول|इस महीने की ट्रिप से वसूला|এই মাসের ট্রিপ থেকে আদায়
+incl_vat|شامل الضريبة|incl. VAT|ٹیکس سمیت|टैक्स सहित|ভ্যাট সহ
+coll_of|من أصل {a} شامل الضريبة|of {a} incl. VAT|{a} میں سے، ٹیکس سمیت|{a} में से, टैक्स सहित|{a} এর মধ্যে, ভ্যাট সহ
+coll_of0|من أصل {a}|of {a}|{a} میں سے|{a} में से|{a} এর মধ্যে
 onroad_hint|🚚 الرحلة في الطريق. أول ما تنزّل الحمولة اضغط الزر الأزرق وارفع صور التنزيل|🚚 Trip on the road. Once you unload, tap the blue button and upload the unloading photos|🚚 سفر جاری ہے۔ سامان اتارتے ہی نیلا بٹن دبائیں اور تصاویر اپ لوڈ کریں|🚚 यात्रा जारी है। माल उतारते ही नीला बटन दबाएँ और फ़ोटो अपलोड करें|🚚 যাত্রা চলছে। মাল নামানোর সাথে সাথে নীল বোতাম চাপুন এবং ছবি আপলোড করুন
 all_months|كل الأشهر|All months|تمام مہینے|सभी महीने|সব মাস
 approvals|طلبات الموافقة|Approval requests|||
@@ -1555,15 +1559,16 @@ function startCard(){if(!isMgr())return'';const steps=[['add_trucks',DS.trucks.l
   if(steps.every(x=>x[1]))return'';
   return sec(t('get_started'),`<div class="list">${steps.map(([l,n,a,ic])=>`<button class="item" data-act="${a}"><span class="ic" style="${n?'background:var(--good-soft);color:var(--good)':''}">${n?IC.check:ic}</span><span class="t"><b>${esc(t(l))}</b><span>${n?int(n):''}</span></span>${IC.plus.replace('<svg','<svg class="chev"')}</button>`).join('')}</div>`)}
 V.finHome=()=>{const m=curMonth(),st=monthStats(m),al=alerts(),act=DS.trips.filter(p=>ACTIVE.includes(p.status));
-  const recv=sum(DS.trips.filter(p=>p.status==='delivered'),tripDue),unc=DS.trips.filter(p=>p.status==='delivered'&&payState(p)==='pay_paid').length;
+  const mps=tripsIn(m),coll=r2(sum(mps,tripPaid)),collOf=r2(sum(mps,tripTotal)),collVat=sum(mps,tripVat)>0,recv=sum(DS.trips.filter(p=>p.status==='delivered'),tripDue),unc=DS.trips.filter(p=>p.status==='delivered'&&payState(p)==='pay_paid').length;
   const ms=[5,4,3,2,1,0].map(k=>prevMonth(m,k)),vals=ms.map(x=>monthStats(x).net),mx=Math.max(1,...vals.map(Math.abs));
   const apN=isMgr()?apprPending().length:needsAppr()?apprPending().filter(a=>a.byId===SES.id).length:0;
   return bar(S.settings.company,t('role_'+SES.role)+' · '+SES.name)+`<main class="stack">${startCard()}${fuelHomeCard()}${apN?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">📝 ${esc(t(isMgr()?'appr_banner_mgr':'appr_banner_acc',{n:apN}))}</button>`:''}
   <div class="kpis"><div class="kpi hero"><div class="l">${esc(t('net_profit'))} · ${esc(fmonth(m))}</div><div class="v">${money(st.net)}</div></div>
    <div class="kpi"><div class="l">${esc(t('revenue'))}</div><div class="v">${int(st.rev)} <small>${t('sar')}</small></div></div>
+   <div class="kpi"><div class="l">${esc(t('collected_m'))}</div><div class="v" style="color:var(--good)">${int(coll)} <small>${t('sar')}</small></div><div class="muted xs">${esc(t(collVat?'coll_of':'coll_of0',{a:nf(collOf,0)}))}</div></div>
    <div class="kpi"><div class="l">${esc(t('costs'))}</div><div class="v">${int(st.vexp+st.fixed)} <small>${t('sar')}</small></div></div>
-   <div class="kpi"><div class="l">${esc(t('trips_count'))}</div><div class="v">${int(st.trips)}</div></div>
-   <div class="kpi"><div class="l">${esc(t('receivable'))}</div><div class="v">${int(recv)} <small>${t('sar')}</small></div></div></div>
+   <div class="kpi"><div class="l">${esc(t('receivable'))}</div><div class="v">${int(recv)} <small>${t('sar')}</small></div></div>
+   <div class="kpi" style="grid-column:1/-1"><div class="l">${esc(t('trips_count'))}</div><div class="v">${int(st.trips)}</div></div></div>
   ${unc&&isMgr()?`<button class="note warn" data-act="trips-filter" data-id="topay" style="border:0;text-align:start;cursor:pointer">${IC.lock.replace('<svg','<svg style="width:16px;height:16px;vertical-align:-3px"')} ${esc(t('unconfirmed'))}: <b class="num">${unc}</b></button>`:''}
   ${sec(t('active_trips'),act.length?`<div class="list">${act.slice(0,6).map(tripItem).join('')}</div>`:emptyBox(),`<button class="link" data-act="go" data-id="trips">${esc(t('view_all'))}</button>`)}
   ${alertsCard(al)}
@@ -1772,7 +1777,7 @@ V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','fixed_costs',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797620474</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797626884</p></main>`};
 
 V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m);
   const autoRows=DS.trucks.filter(x=>x.status!=='ts_stopped').map(x=>`<tr><td>${esc(x.plate)}</td><td class="num">${nf((+x.insAnnual||0)/12)}</td><td class="num">${nf(x.own==='own_loan'?x.installment:0)}</td><td class="num">${nf(sum(truckDrivers(x.id),d=>(+d.salary||0)+(+d.allow||0)))}</td><td class="num"><b>${nf(truckFixed(x.id,m))}</b></td><td class="num">${int(tripsIn(m,p=>p.truckId===x.id).length)}</td></tr>`).join('');
