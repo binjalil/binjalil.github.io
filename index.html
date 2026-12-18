@@ -592,6 +592,12 @@ act_do_unload|اضغط هنا بعد ما تنزّل الحمولة|Tap here aft
 load_hint|📦 هذي رحلتك ومسجلة باسمك. أول ما تخلص التحميل اضغط الزر البرتقالي «وصلت وتم التحميل» وارفق صور المستندات (البوليصة، سند الاستلام) وصورة الحمولة|📦 This trip is assigned to you. As soon as loading is done, tap the orange button «Arrived & loaded» and attach the document photos (waybill, receipt) and a photo of the cargo|📦 یہ سفر آپ کے نام ہے۔ لوڈنگ مکمل ہوتے ہی نارنجی بٹن «پہنچ کر لوڈ ہو گیا» دبائیں اور دستاویزات (بلٹی، رسید) کی تصاویر اور سامان کی تصویر لگائیں|📦 यह ट्रिप आपके नाम है। लोडिंग पूरी होते ही नारंगी बटन «पहुँचा और लोड हुआ» दबाएँ और दस्तावेज़ों (बिल्टी, रसीद) की फोटो और माल की फोटो लगाएँ|📦 এই ট্রিপ আপনার নামে। লোডিং শেষ হলেই কমলা বোতাম «পৌঁছেছি ও লোড হয়েছে» চাপুন এবং কাগজপত্রের (বিল্টি, রসিদ) ছবি ও মালামালের ছবি যুক্ত করুন
 load_form_hint|لازم صورة المستندات وصورة الحمولة قبل الحفظ|The document photo and cargo photo are required before saving|محفوظ کرنے سے پہلے دستاویز اور سامان کی تصویر ضروری ہے|सेव करने से पहले दस्तावेज़ और माल की फोटो ज़रूरी है|সংরক্ষণের আগে কাগজপত্র ও মালামালের ছবি আবশ্যক
 prepay_note|تقدر تسجل دفعة مقدمة قبل التنزيل. تأكيد الرحلة وقفلها يكون بعد التنزيل|You can record an advance payment before unloading. Confirming and locking the trip comes after unloading|ان لوڈنگ سے پہلے ایڈوانس ادائیگی درج کر سکتے ہیں۔ سفر کی تصدیق ان لوڈنگ کے بعد ہوگی|अनलोडिंग से पहले एडवांस भुगतान दर्ज कर सकते हैं। ट्रिप की पुष्टि अनलोडिंग के बाद होगी|আনলোডিংয়ের আগে অগ্রিম পেমেন্ট লিখতে পারেন। ট্রিপ নিশ্চিতকরণ আনলোডিংয়ের পরে
+change_pw|تغيير كلمة المرور|Change password|پاس ورڈ تبدیل کریں|पासवर्ड बदलें|পাসওয়ার্ড পরিবর্তন
+cur_pw|كلمة المرور الحالية|Current password|موجودہ پاس ورڈ|मौजूदा पासवर्ड|বর্তমান পাসওয়ার্ড
+new_pw|كلمة المرور الجديدة|New password|نیا پاس ورڈ|नया पासवर्ड|নতুন পাসওয়ার্ড
+cur_pw_bad|كلمة المرور الحالية غير صحيحة|Current password is wrong|موجودہ پاس ورڈ غلط ہے|मौजूदा पासवर्ड गलत है|বর্তমান পাসওয়ার্ড ভুল
+pw_same|كلمة المرور الجديدة نفس القديمة|New password is the same as the old one|نیا پاس ورڈ پرانے جیسا ہے|नया पासवर्ड पुराने जैसा है|নতুন পাসওয়ার্ড পুরনোটির মতো
+pw_changed|تم تغيير كلمة المرور ✓|Password changed ✓|پاس ورڈ تبدیل ہو گیا ✓|पासवर्ड बदल गया ✓|পাসওয়ার্ড পরিবর্তন হয়েছে ✓
 onroad_hint|🚚 الرحلة في الطريق. أول ما تنزّل الحمولة اضغط الزر الأزرق وارفع صور التنزيل|🚚 Trip on the road. Once you unload, tap the blue button and upload the unloading photos|🚚 سفر جاری ہے۔ سامان اتارتے ہی نیلا بٹن دبائیں اور تصاویر اپ لوڈ کریں|🚚 यात्रा जारी है। माल उतारते ही नीला बटन दबाएँ और फ़ोटो अपलोड करें|🚚 যাত্রা চলছে। মাল নামানোর সাথে সাথে নীল বোতাম চাপুন এবং ছবি আপলোড করুন
 all_months|كل الأشهر|All months|تمام مہینے|सभी महीने|সব মাস
 approvals|طلبات الموافقة|Approval requests|||
@@ -957,6 +963,11 @@ async function pushEnable(){try{const p=await Notification.requestPermission();i
 // keep the subscription linked to whoever is logged in on this phone
 async function pushEnsure(){try{if(pushOK()&&CL.ses&&Notification.permission==='granted')await pushSubscribe()}catch(e){}}
 async function pushOff(){try{const x=JSON.parse(localStorage.getItem(PUSH_KEY)||'null');if(x&&CL.ses)await rpc('push_unsub',{ep:x.ep});localStorage.removeItem(PUSH_KEY)}catch(e){}}
+
+/* ---- change own password ---- */
+async function clChangePw(cur,nw){const a=accountOf(SES)||{};const em=await rpc('login_email',{p_id:String(a.idNo||'').replace(/\D/g,'')});if(!em)throw new Error('noacc');
+  try{await sbSignIn(em,cur)}catch(e){if(e.offline)throw e;const er=new Error('badcur');er.badcur=1;throw er}
+  await sbFetch('/auth/v1/user',{method:'PUT',body:{password:nw}})}
 
 /* ===== Load Manager — single-page app (state in localStorage, photos in IndexedDB) ===== */
 const KEY='naql-demo-v1',SES_KEY='naql-session',PREF_KEY='naql-prefs';
@@ -1749,10 +1760,10 @@ V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn
   <div class="row noprint"><button class="btn" data-act="print">${IC.printer}${esc(t('export_pdf'))}</button><button class="btn sec" data-act="csv-truck">${IC.save}${esc(t('export_csv'))}</button></div>
   <button class="btn ghost noprint" data-act="truck-share">${esc(t('share'))} (WhatsApp)</button></main>`};
 
-V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','fixed_costs',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null]];
-  return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
+V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','fixed_costs',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
+  return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797616447</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797617871</p></main>`};
 
 V.fixed=()=>{const m=ui.month,list=fixedIn(m);
   const autoRows=DS.trucks.filter(x=>x.status!=='ts_stopped').map(x=>`<tr><td>${esc(x.plate)}</td><td class="num">${nf((+x.insAnnual||0)/12)}</td><td class="num">${nf(x.own==='own_loan'?x.installment:0)}</td><td class="num">${nf(sum(truckDrivers(x.id),d=>(+d.salary||0)+(+d.allow||0)))}</td><td class="num"><b>${nf(truckFixed(x.id,m))}</b></td><td class="num">${int(tripsIn(m,p=>p.truckId===x.id).length)}</td></tr>`).join('');
@@ -1899,6 +1910,9 @@ const ACT={
    if(pw.length<6)return toast(t('pw_rule'),'bad');if(pw!==pw2)return toast(t('pw_mismatch'),'bad');
    const a=pd.role==='driver'?byId('drivers',pd.id):byId('users',pd.id);if(!a)return;await setPw(a,pw);
    SES={id:a.id,name:a.name,role:pd.role};ui.pend=null;ui.lmode='login';$('#toast').hidden=true;try{localStorage.setItem(SES_KEY,JSON.stringify(SES))}catch(e){}log(`${t('set_pw_title')}: ${a.name}`);save();toast(t('saved'));ui.tab='home';ui.stack=[];render()},
+ 'chpw':()=>openForm({title:t('change_pw'),intro:t('pw_rule'),fields:[{k:'cur',l:t('cur_pw'),type:'password',req:1,full:1},{k:'nw',l:t('new_pw'),type:'password',req:1,full:1},{k:'nw2',l:t('password2'),type:'password',req:1,full:1}],
+   onSave:v=>{if(String(v.nw).length<6)return t('pw_rule');if(v.nw!==v.nw2)return t('pw_mismatch');if(v.nw===v.cur)return t('pw_same');
+    toast(t('loading'));clChangePw(v.cur,v.nw).then(()=>{closeSheet();toast(t('pw_changed'))}).catch(e=>toast(e.badcur?t('cur_pw_bad'):e.offline?t('offline'):t('server_err'),'bad'));return false}}),
  'acc-reset':(id,el)=>{if(!guard('*'))return;const a=byId(el.dataset.type,id);if(!a)return;ui.confirm={msg:t('reset_login')+' · '+a.name,sub:t('reset_login_note'),ok:t('reset_login'),kind:'',fn:()=>{showAct(a);if(CL.ready){const code=a._newCode;delete a._newCode;rpc('reset_account',{p_id:a.idNo,p_code:code}).then(clProfiles).catch(e=>toast(t('server_err'),'bad'))}closeSheet();log(`${t('reset_login')}: ${a.name}`)}};render()},
  'act-close':()=>{ui.actShow=null;render()},
  'act-copy':()=>{const c=ui.actShow&&ui.actShow.code;if(!c)return;try{navigator.clipboard.writeText(c).then(()=>toast(t('copied')),()=>{})}catch(e){}},
