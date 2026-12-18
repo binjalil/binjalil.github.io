@@ -1,28 +1,28 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>بن جليل للنقليات</title>
-<meta name="theme-color" content="#1d4d78">
+<meta name="theme-color" content="#16365c">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="بن جليل">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
 <style>:root{
-  --bg:#eef2f6;--surface:#ffffff;--sunk:#f5f7fa;--ink:#132132;--muted:#5f6d7e;--line:#dde3ea;
-  --accent:#1d4d78;--accent-ink:#ffffff;--accent-soft:#e3edf6;--amber:#e39b2d;--amber-soft:#fcf1df;
+  --bg:#f1f5fa;--surface:#ffffff;--sunk:#f5f8fc;--ink:#12223a;--muted:#5f6d7e;--line:#dde3ea;
+  --accent:#16365c;--accent-ink:#ffffff;--accent-soft:#e6edf6;--amber:#f2a33a;--amber-soft:#fdf1df;
   --good:#1b7f52;--good-soft:#e2f3ea;--bad:#b83a2e;--bad-soft:#f9e5e2;--warn:#a86c10;--warn-soft:#fbf0dc;
   --shadow:0 1px 2px rgba(16,32,50,.06),0 4px 14px rgba(16,32,50,.06);
-  --r:14px;--f:"IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+  --r:14px;--f:"Readex Pro","IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0e1620;--surface:#16212d;--sunk:#1b2836;--ink:#e8eef5;--muted:#9aa9ba;--line:#26364a;
-  --accent:#5b9bd5;--accent-ink:#0b1622;--accent-soft:#1c3045;--amber:#f0b04f;--amber-soft:#3a2c14;
+  --accent:#6aa3dc;--accent-ink:#0b1622;--accent-soft:#1c3045;--amber:#f0b04f;--amber-soft:#3a2c14;
   --good:#4cc38a;--good-soft:#173a2a;--bad:#ef7a6c;--bad-soft:#3d1f1b;--warn:#e8b45a;--warn-soft:#3a2d14;
   --shadow:0 1px 2px rgba(0,0,0,.3);color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0e1620;--surface:#16212d;--sunk:#1b2836;--ink:#e8eef5;--muted:#9aa9ba;--line:#26364a;
-  --accent:#5b9bd5;--accent-ink:#0b1622;--accent-soft:#1c3045;--amber:#f0b04f;--amber-soft:#3a2c14;
+  --accent:#6aa3dc;--accent-ink:#0b1622;--accent-soft:#1c3045;--amber:#f0b04f;--amber-soft:#3a2c14;
   --good:#4cc38a;--good-soft:#173a2a;--bad:#ef7a6c;--bad-soft:#3d1f1b;--warn:#e8b45a;--warn-soft:#3a2d14;
   --shadow:0 1px 2px rgba(0,0,0,.3);color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -207,6 +207,11 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 
 .inv table.stmt th,.inv table.stmt td{padding:8px 5px;font-size:.8rem}
 .inv table.stmt td:first-child{min-width:0}
+
+.amark{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.12);flex:none}
+.amark svg{width:24px;height:24px}
+.brand .logo svg.mk{width:38px;height:38px}
+.invmark{display:flex;align-items:center;gap:10px}.invmark svg{width:44px;height:44px;flex:none}
 </style></head><body><div id="app"></div><div id="sheet"></div><div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <script>// Languages: code, native name, direction
 const LANGS=[['ar','العربية','rtl'],['en','English','ltr'],['ur','اردو','rtl'],['hi','हिन्दी','ltr'],['bn','বাংলা','ltr']];
@@ -1011,7 +1016,7 @@ const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
 
 /* ---------- icons ---------- */
 const I=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-const IC={
+const IC={mark:'<svg class="mk" viewBox="0 0 120 120" aria-hidden="true"><path d="M30 32 Q30 76 60 76 L80 76 Q108 76 108 32" fill="none" stroke="#ffffff" stroke-width="13" stroke-linecap="round"/><circle cx="70" cy="98" r="10" fill="#F2A33A"/><path d="M20 62 L6 62 M20 48 L10 48" stroke="#F2A33A" stroke-width="6" stroke-linecap="round"/></svg>',markc:'<svg class="mk" viewBox="0 0 120 120" aria-hidden="true"><path d="M30 32 Q30 76 60 76 L80 76 Q108 76 108 32" fill="none" stroke="#16365C" stroke-width="13" stroke-linecap="round"/><circle cx="70" cy="98" r="10" fill="#F2A33A"/><path d="M20 62 L6 62 M20 48 L10 48" stroke="#F2A33A" stroke-width="6" stroke-linecap="round"/></svg>',
  home:I('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
  route:I('<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H16a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h7.5"/>'),
  truck:I('<path d="M2 6h11v10H2z"/><path d="M13 9h4l4 4v3h-8"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>'),
@@ -1496,11 +1501,11 @@ const back=()=>`<button class="iconbtn" data-act="pop" aria-label="${esc(t('back
 function deptBar(){if(!SES||isDriver()||ui.stack.length)return'';const sc=scope();
   if(canAll())return`<label class="deptsel">${IC.grid}<select aria-label="${esc(t('dept'))}" onchange="ACT['dept-set'](this.value)">${[['all',t('all_depts')],...depts().map(d=>[d.id,d.name])].map(([v,l])=>`<option value="${v}"${v===sc?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
   return`<span class="deptsel">${IC.grid}${esc(deptName(sc))}</span>`}
-function bar(title,sub,right){return`<header class="appbar">${ui.stack.length?back():''}<h1>${esc(title)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1>${deptBar()}${right||''}</header>`}
+function bar(title,sub,right){return`<header class="appbar">${ui.stack.length?back():'<span class="amark">'+IC.mark+'</span>'}<h1>${esc(title)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1>${deptBar()}${right||''}</header>`}
 const sec=(title,body,act)=>`<section class="stack"><div class="spread"><h2>${esc(title)}</h2>${act||''}</div>${body}</section>`;
 const emptyBox=()=>`<div class="empty">${esc(t('no_data'))}</div>`;
 
-V.setup=()=>`<div class="login"><div class="brand"><div class="logo">${IC.truck}</div><div><h1>${esc(t('setup_title'))}</h1><div class="muted small">${esc(t('appName'))}</div></div></div>
+V.setup=()=>`<div class="login"><div class="brand"><div class="logo">${IC.mark}</div><div><h1>${esc(t('setup_title'))}</h1><div class="muted small">${esc(t('appName'))}</div></div></div>
   <div class="seg" role="group" aria-label="${esc(t('language'))}">${LANGS.map(l=>`<button data-act="lang" data-id="${l[0]}" aria-pressed="${LANG===l[0]}">${l[1]}</button>`).join('')}</div>
   <div class="card stack"><p class="muted small" style="margin:0">${esc(t('setup_note'))}</p>${CL.on&&S.trips.length+S.trucks.length+S.users.length?`<p class="note small" style="margin:0">${esc(t('cloud_setup_note'))}</p>`:''}
    <label class="fld" for="su-co"><span>${esc(t('company_name'))}</span><input id="su-co" value="${esc(S.settings.company)}"></label>
@@ -1512,7 +1517,7 @@ V.setup=()=>`<div class="login"><div class="brand"><div class="logo">${IC.truck}
    <button class="btn block" data-act="setup-save">${esc(t('start'))}</button></div></div>`;
 
 V.login=()=>{const m=ui.lmode||'login',n=(ui.loginId||'').replace(/\D/g,''),k=idKind(n);
-  const head=`<div class="brand"><div class="logo">${IC.truck}</div><div><h1>${esc(S.settings.company)}</h1><div class="muted small">${esc(t('appName'))}</div></div></div>
+  const head=`<div class="brand"><div class="logo">${IC.mark}</div><div><h1>${esc(S.settings.company)}</h1><div class="muted small">${esc(t('appName'))}</div></div></div>
   <div class="seg" role="group" aria-label="${esc(t('language'))}">${LANGS.map(l=>`<button data-act="lang" data-id="${l[0]}" aria-pressed="${LANG===l[0]}">${l[1]}</button>`).join('')}</div>${installCard()}`;
   const idField=`<label class="fld" for="lid"><span>${esc(t('id_or_iqama'))}</span><input id="lid" type="text" inputmode="numeric" maxlength="10" autocomplete="username" dir="ltr" value="${esc(n)}" data-ch="loginId" placeholder="1XXXXXXXXX / 2XXXXXXXXX"><span class="hint" id="lid-kind">${k?esc(t(k)):n.length===10?`<span class="negv">${esc(t('id_invalid'))}</span>`:''}</span></label>`;
   if(m==='setpw')return`<div class="login">${head}<div class="card stack"><h2>${esc(t('set_pw_title'))}</h2><p class="muted small" style="margin:0">${esc(t('set_pw_note',{n:ui.pend?ui.pend.name:''}))}</p>
@@ -1672,7 +1677,7 @@ V.trip=id=>{const p=byId('trips',id);if(!p)return gone();const drv=isDriver();if
 
 V.invoice=id=>{const p=byId('trips',id),c=byId('clients',p.clientId)||{},s=S.settings;
   return bar(t('invoice'),'#'+p.no,`<button class="iconbtn" data-act="print" aria-label="${esc(t('print'))}">${IC.printer}</button>`)+`<main class="stack"><div class="inv stack">
-  <div class="spread"><div><h2>${esc(s.company)}</h2><div class="small">${s.cr?esc(t('cr'))+': <span class="num">'+esc(s.cr)+'</span><br>':''}${s.vatNo?esc(t('vat_no'))+': <span class="num">'+esc(s.vatNo)+'</span><br>':''}${esc(s.address||'')} ${s.phone?'<span class="num">'+esc(s.phone)+'</span>':''}</div></div><div style="text-align:end"><b>${esc(t('invoice'))}</b><br><span class="small">${esc(t('invoice_no'))}: <span class="num">INV-${p.no}</span><br>${esc(t('issue_date'))}: ${fdate(p.arrive||p.loadDate)}</span></div></div>
+  <div class="spread"><div class="invmark">${IC.markc}<div><h2>${esc(s.company)}</h2><div class="small">${s.cr?esc(t('cr'))+': <span class="num">'+esc(s.cr)+'</span><br>':''}${s.vatNo?esc(t('vat_no'))+': <span class="num">'+esc(s.vatNo)+'</span><br>':''}${esc(s.address||'')} ${s.phone?'<span class="num">'+esc(s.phone)+'</span>':''}</div></div></div><div style="text-align:end"><b>${esc(t('invoice'))}</b><br><span class="small">${esc(t('invoice_no'))}: <span class="num">INV-${p.no}</span><br>${esc(t('issue_date'))}: ${fdate(p.arrive||p.loadDate)}</span></div></div>
   <div><b>${esc(t('buyer'))}:</b> ${esc(c.name||'')}<br><span class="small">${c.vatNo?esc(t('vat_no'))+': <span class="num">'+esc(c.vatNo)+'</span> · ':''}${c.cr?esc(t('cr'))+': <span class="num">'+esc(c.cr)+'</span> · ':''}${esc(c.address||'')}</span></div>
   <div class="tablewrap" style="border-color:#ddd"><table><thead><tr><th>${esc(t('description'))}</th><th>${esc(t('amount'))}</th></tr></thead><tbody>
    <tr><td style="white-space:normal">${esc(t('transport_service',{c:p.cargo||'',f:p.from,t:p.to}))} · ${esc(t('truck'))} ${esc(plateOf(p.truckId))} · ${fdate(p.loadDate)}${p.bayan?' · '+esc(t('bayan'))+' '+esc(p.bayan):''}</td><td class="num">${nf(p.price)}</td></tr></tbody>
@@ -1737,7 +1742,7 @@ V.client=id=>{const c=byId('clients',id);if(!c)return gone();const allPs=clientT
 V.stmt=id=>{const c=byId('clients',id)||{},s=S.settings,m=ui.cm||'',ps=clientTrips(id,m).slice().reverse();
   const tot=sum(ps,tripTotal),paid=sum(ps,tripPaid),rem=sum(ps,p=>Math.max(0,tripDue(p)));
   return bar(t('statement'),c.name||'',`<button class="iconbtn" data-act="print" aria-label="${esc(t('print'))}">${IC.printer}</button>`)+`<main class="stack"><div class="inv stack">
-  <div class="spread"><div><h2>${esc(s.company)}</h2><div class="small">${s.cr?esc(t('cr'))+': <span class="num">'+esc(s.cr)+'</span><br>':''}${s.vatNo?esc(t('vat_no'))+': <span class="num">'+esc(s.vatNo)+'</span><br>':''}${esc(s.address||'')} ${s.phone?'<span class="num">'+esc(s.phone)+'</span>':''}</div></div>
+  <div class="spread"><div class="invmark">${IC.markc}<div><h2>${esc(s.company)}</h2><div class="small">${s.cr?esc(t('cr'))+': <span class="num">'+esc(s.cr)+'</span><br>':''}${s.vatNo?esc(t('vat_no'))+': <span class="num">'+esc(s.vatNo)+'</span><br>':''}${esc(s.address||'')} ${s.phone?'<span class="num">'+esc(s.phone)+'</span>':''}</div></div></div>
    <div style="text-align:end"><b>${esc(t('statement'))}</b><br><span class="small">${esc(t('period'))}: ${m?fmonth(m):esc(t('all_months'))}<br>${esc(t('issue_date'))}: ${fdate(today())}</span></div></div>
   <div><b>${esc(t('client'))}:</b> ${esc(c.name||'')}<br><span class="small">${c.vatNo?esc(t('vat_no'))+': <span class="num">'+esc(c.vatNo)+'</span> · ':''}${c.cr?esc(t('cr'))+': <span class="num">'+esc(c.cr)+'</span> · ':''}${esc(c.address||'')}</span></div>
   <div class="tablewrap" style="border-color:#ddd"><table class="stmt"><thead><tr><th>${esc(t('trip'))}</th><th>${esc(t('total'))}</th><th>${esc(t('paid'))}</th><th>${esc(t('remaining'))}</th></tr></thead><tbody>
@@ -1753,7 +1758,7 @@ V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn
   const byT={};ps.forEach(p=>p.expenses.forEach(e=>{byT[e.type]=(byT[e.type]||0)+(+e.amount||0)}));
   const row=(l,v,cls)=>`<tr${cls?` class="${cls}"`:''}><td>${l}</td><td class="num">${v}</td></tr>`;
   return bar(t('truck_report'),(x.plate||'')+' · '+fmonth(m),`<button class="iconbtn" data-act="print" aria-label="${esc(t('print'))}">${IC.printer}</button>`)+`<main class="stack"><div class="inv stack">
-  <div class="spread"><div><h2>${esc(s.company)}</h2><div class="small">${s.cr?esc(t('cr'))+': <span class="num">'+esc(s.cr)+'</span><br>':''}${esc(s.address||'')} ${s.phone?'<span class="num">'+esc(s.phone)+'</span>':''}</div></div>
+  <div class="spread"><div class="invmark">${IC.markc}<div><h2>${esc(s.company)}</h2><div class="small">${s.cr?esc(t('cr'))+': <span class="num">'+esc(s.cr)+'</span><br>':''}${esc(s.address||'')} ${s.phone?'<span class="num">'+esc(s.phone)+'</span>':''}</div></div></div>
    <div style="text-align:end"><b>${esc(t('truck_report'))}</b><br><span class="small">${esc(t('period'))}: ${fmonth(m)}<br>${esc(t('issue_date'))}: ${fdate(today())}</span></div></div>
   <div><b>${esc(t('truck'))}:</b> <span class="num">${esc(x.plate||'')}</span> ${esc([x.make,x.model,x.year].filter(Boolean).join(' '))}<br><span class="small">${esc(t('drivers'))}: ${esc(drv.join('، ')||'—')}</span></div>
   <h3 style="margin:6px 0 0">${esc(t('rep_summary'))}</h3>
@@ -1777,7 +1782,7 @@ V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','fixed_costs',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797626884</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797629399</p></main>`};
 
 V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m);
   const autoRows=DS.trucks.filter(x=>x.status!=='ts_stopped').map(x=>`<tr><td>${esc(x.plate)}</td><td class="num">${nf((+x.insAnnual||0)/12)}</td><td class="num">${nf(x.own==='own_loan'?x.installment:0)}</td><td class="num">${nf(sum(truckDrivers(x.id),d=>(+d.salary||0)+(+d.allow||0)))}</td><td class="num"><b>${nf(truckFixed(x.id,m))}</b></td><td class="num">${int(tripsIn(m,p=>p.truckId===x.id).length)}</td></tr>`).join('');
@@ -1857,7 +1862,7 @@ const NAVS={manager:[['home','home',IC.home],['trips','trips',IC.route],['fleet'
 function applyLang(){const l=LANGS.find(x=>x[0]===LANG)||LANGS[0];document.documentElement.lang=l[0];document.documentElement.dir=l[2];document.title=t('appName');
   if(PREFS.theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',PREFS.theme)}
 function render(){applyLang();const app=$('#app');
-  if(CL.loading&&!SES){app.innerHTML=`<div class="login"><div class="brand"><div class="logo">${IC.truck}</div><div><h1>${esc(S.settings.company)}</h1><div class="muted small">${esc(t('loading'))}</div></div></div><div class="spin"></div></div>`;return}
+  if(CL.loading&&!SES){app.innerHTML=`<div class="login"><div class="brand"><div class="logo">${IC.mark}</div><div><h1>${esc(S.settings.company)}</h1><div class="muted small">${esc(t('loading'))}</div></div></div><div class="spin"></div></div>`;return}
   if(CL.on){if(!SES||!CL.ses){SES=null;app.innerHTML=CL.hasAcc===false?V.setup():V.login();return}}
   else if(!S.users.length){app.innerHTML=V.setup();return}
   if(!SES){app.innerHTML=V.login();return}
