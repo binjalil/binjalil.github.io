@@ -647,10 +647,10 @@ ev_unloaded|تم التنزيل|Unloaded|ان لوڈ ہو گیا|अनलोड
 ev_cancelled|أُلغيت|Cancelled|منسوخ|रद्द|বাতিল
 ev_status|تغيّرت الحالة إلى {s}|Status changed to {s}|حالت {s} ہو گئی|स्थिति {s} हुई|অবস্থা {s} হয়েছে
 al_rejected|الحمولة {n}: رفضها السائق، أرسلها لسائق ثاني|Load {n}: rejected by the driver, send it to another|لوڈ {n}: ڈرائیور نے مسترد کیا|लोड {n}: ड्राइवर ने अस्वीकार किया|লোড {n}: চালক প্রত্যাখ্যান করেছে
-al_waiting|الحمولة {n}: بانتظار قبول السائق من أكثر من ساعتين|Load {n}: waiting over 2 hours for the driver|لوڈ {n}: 2 گھنٹے سے ڈرائیور کا انتظار|लोड {n}: 2 घंटे से ड्राइवर का इंतज़ार|লোড {n}: ২ ঘণ্টার বেশি চালকের অপেক্ষায়
+al_waiting|الحمولة {n}: مُسندة للسائق من أكثر من يوم وما تم التحميل|Load {n}: assigned over a day ago and not loaded yet|لوڈ {n}: ایک دن سے زیادہ سے سونپی گئی، ابھی لوڈ نہیں ہوئی|लोड {n}: एक दिन से ज़्यादा से सौंपी गई, अभी लोड नहीं हुई|লোড {n}: এক দিনের বেশি আগে দেওয়া, এখনো লোড হয়নি
 set_status|تغيير الحالة|Change status|حالت بدلیں|स्थिति बदलें|অবস্থা বদলান
 delete_trip|حذف الرحلة|Delete trip|سفر حذف کریں|ट्रिप हटाएं|ট্রিপ মুছুন
-waiting_accept|بانتظار القبول|Awaiting driver|ڈرائیور کا انتظار|ड्राइवर की प्रतीक्षा|চালকের অপেক্ষায়
+waiting_accept|بانتظار التحميل|Awaiting loading|لوڈنگ کا انتظار|लोडिंग की प्रतीक्षा|লোডিংয়ের অপেক্ষায়
 available_drivers|سائقين متاحين|Free drivers|فارغ ڈرائیور|खाली ड्राइवर|ফ্রি চালক
 mobile_login|رقم الجوال المسجّل|Registered mobile number|درج شدہ موبائل نمبر|पंजीकृत मोबाइल नंबर|নিবন্ধিত মোবাইল নম্বর
 send_code|إرسال رمز التحقق|Send verification code|تصدیقی کوڈ بھیجیں|सत्यापन कोड भेजें|যাচাই কোড পাঠান
@@ -1142,7 +1142,7 @@ const tripExp=p=>r2(sum(p.expenses,e=>e.amount));
 const tripPaid=p=>r2(sum(p.payments,y=>y.amount));
 const tripDue=p=>r2(tripTotal(p)-tripPaid(p));
 const isLive=p=>p.status!=='cancelled';
-function payState(p){if(p.status!=='delivered')return null;if(p.confirmed)return 'pay_confirmed';const pd=tripPaid(p);if(pd<=0)return 'pay_unpaid';if(pd<tripTotal(p)-.01)return 'pay_partial';return 'pay_paid'}
+function payState(p){if(p.status==='cancelled')return null;if(p.status!=='delivered'){const pd=tripPaid(p);if(pd<=0)return null;return pd<tripTotal(p)-.01?'pay_partial':'pay_paid'}if(p.confirmed)return 'pay_confirmed';const pd=tripPaid(p);if(pd<=0)return 'pay_unpaid';if(pd<tripTotal(p)-.01)return 'pay_partial';return 'pay_paid'}
 const truckDrivers=id=>S.drivers.filter(d=>d.truckId===id&&d.status!=='ds_left');
 const activeTrucks=()=>DS.trucks.filter(x=>x.status!=='ts_stopped');
 function truckAutoFixed(trk){return r2((+trk.insAnnual||0)/12+(trk.own==='own_loan'?(+trk.installment||0):0)+sum(truckDrivers(trk.id),d=>(+d.salary||0)+(+d.allow||0)))}
@@ -1185,8 +1185,8 @@ function alerts(){const out=[],T0=today(),lim=+S.settings.alertDays||30;
       if(ex>pr)out.push({lvl:'bad',txt:t('al_exp_over',{n:p.no,k,a:moneyT(ex-pr)}),go:['trip',p.id],sort:5});
       else if(ex>=pr*0.7)out.push({lvl:'warn',txt:t('al_exp_near',{n:p.no,k,p:Math.round(ex/pr*100)}),go:['trip',p.id],sort:10})}
     if(p.status==='new'&&p.lastReject)out.push({lvl:'bad',txt:t('al_rejected',{n:p.no}),go:['trip',p.id],sort:-60});
-    if(p.status==='sent'){const ev=(p.events||[]).filter(e=>e.type==='sent').pop();if(ev&&(Date.now()-new Date(ev.at))>2*3600e3)out.push({lvl:'warn',txt:t('al_waiting',{n:p.no}),go:['trip',p.id],sort:-5})}
-    if(payState(p)==='pay_paid'&&can('finance'))out.push({lvl:'warn',txt:t('al_unconfirmed',{n:p.no}),go:['trip',p.id],sort:0})}
+    if(p.status==='sent'){const ev=(p.events||[]).filter(e=>e.type==='sent').pop();if(ev&&(Date.now()-new Date(ev.at))>24*3600e3)out.push({lvl:'warn',txt:t('al_waiting',{n:p.no}),go:['trip',p.id],sort:-5})}
+    if(p.status==='delivered'&&payState(p)==='pay_paid'&&can('finance'))out.push({lvl:'warn',txt:t('al_unconfirmed',{n:p.no}),go:['trip',p.id],sort:0})}
   return out.sort((a,b)=>a.sort-b.sort)}
 
 /* ---------- toast ---------- */
@@ -1535,7 +1535,7 @@ function startCard(){if(!isMgr())return'';const steps=[['add_trucks',DS.trucks.l
   if(steps.every(x=>x[1]))return'';
   return sec(t('get_started'),`<div class="list">${steps.map(([l,n,a,ic])=>`<button class="item" data-act="${a}"><span class="ic" style="${n?'background:var(--good-soft);color:var(--good)':''}">${n?IC.check:ic}</span><span class="t"><b>${esc(t(l))}</b><span>${n?int(n):''}</span></span>${IC.plus.replace('<svg','<svg class="chev"')}</button>`).join('')}</div>`)}
 V.finHome=()=>{const m=curMonth(),st=monthStats(m),al=alerts(),act=DS.trips.filter(p=>ACTIVE.includes(p.status));
-  const recv=sum(DS.trips.filter(p=>p.status==='delivered'),tripDue),unc=DS.trips.filter(p=>payState(p)==='pay_paid').length;
+  const recv=sum(DS.trips.filter(p=>p.status==='delivered'),tripDue),unc=DS.trips.filter(p=>p.status==='delivered'&&payState(p)==='pay_paid').length;
   const ms=[5,4,3,2,1,0].map(k=>prevMonth(m,k)),vals=ms.map(x=>monthStats(x).net),mx=Math.max(1,...vals.map(Math.abs));
   const apN=isMgr()?apprPending().length:needsAppr()?apprPending().filter(a=>a.byId===SES.id).length:0;
   return bar(S.settings.company,t('role_'+SES.role)+' · '+SES.name)+`<main class="stack">${startCard()}${fuelHomeCard()}${apN?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">📝 ${esc(t(isMgr()?'appr_banner_mgr':'appr_banner_acc',{n:apN}))}</button>`:''}
@@ -1575,7 +1575,7 @@ function tripItem(p){const fin=!isDriver();return`<button class="item" data-act=
 
 V.trips=()=>{const f=isDriver()?'all':ui.filter,q=ui.q.trim().toLowerCase();
   let ps=DS.trips.slice().sort((a,b)=>(b.loadDate+b.no)>(a.loadDate+a.no)?1:-1);
-  if(isDriver())ps=ps.filter(p=>p.driverId===SES.id&&p.status!=='sent');
+  if(isDriver())ps=ps.filter(p=>p.driverId===SES.id);
   const flt={active:p=>ACTIVE.includes(p.status),waiting:p=>p.status==='sent',delivered:p=>p.status==='delivered',unpaid:p=>['pay_unpaid','pay_partial'].includes(payState(p)),topay:p=>payState(p)==='pay_paid',confirmed:p=>!!p.confirmed,cancelled:p=>p.status==='cancelled',all:()=>true};
   ps=ps.filter(flt[f]||flt.all);
   const tmonths=[...new Set(DS.trips.map(p=>monthOf(p.loadDate)).filter(Boolean))].sort().reverse();
@@ -1752,7 +1752,7 @@ V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','fixed_costs',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null]];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797615848</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797616447</p></main>`};
 
 V.fixed=()=>{const m=ui.month,list=fixedIn(m);
   const autoRows=DS.trucks.filter(x=>x.status!=='ts_stopped').map(x=>`<tr><td>${esc(x.plate)}</td><td class="num">${nf((+x.insAnnual||0)/12)}</td><td class="num">${nf(x.own==='own_loan'?x.installment:0)}</td><td class="num">${nf(sum(truckDrivers(x.id),d=>(+d.salary||0)+(+d.allow||0)))}</td><td class="num"><b>${nf(truckFixed(x.id,m))}</b></td><td class="num">${int(tripsIn(m,p=>p.truckId===x.id).length)}</td></tr>`).join('');
@@ -1935,7 +1935,7 @@ const ACT={
  'exp-edit':id=>{const p=byId('trips',cur().id),ex=p.expenses.find(e=>e.id===id);if(p.confirmed&&!isMgr())return;if(!canTripExp()&&!(isDriver()&&ex&&ex.by===SES.name))return;expenseForm(p,p.expenses.find(e=>e.id===id))},
  'pay-new':()=>paymentForm(byId('trips',cur().id)),
  'pay-edit':id=>{const p=byId('trips',cur().id);if((p.confirmed&&!isMgr())||!can('pay'))return;paymentForm(p,p.payments.find(y=>y.id===id))},
- 'trip-confirm':()=>{if(!guard('*'))return;const p=byId('trips',cur().id);if(payState(p)!=='pay_paid')return toast(t('confirm_need_paid'),'bad');
+ 'trip-confirm':()=>{if(!guard('*'))return;const p=byId('trips',cur().id);if(p.status!=='delivered'||payState(p)!=='pay_paid')return toast(t('confirm_need_paid'),'bad');
    ui.confirm={msg:t('act_confirm')+' · #'+p.no,sub:t('confirm_q'),ok:t('act_confirm'),kind:'good',fn:()=>{p.confirmed={by:SES.name,at:nowISO()};log(`${t('act_confirm')} · ${t('trip')} ${p.no}`)}};render()},
  'appr-ok':id=>{if(!isMgr())return;const a=(S.approvals||[]).find(x=>x.id===id);if(!a||a.status!=='pending')return;
    const ok=applyAppr(a);if(ok){a.status='approved'}a.decidedBy=SES.name;a.decidedAt=nowISO();log(`${ok?t('appr_approved'):t('appr_rejected')}: ${apprTitle(a)}${a.label?' · '+a.label:''} · ${a.by}`);save();toast(ok?t('appr_done'):t('appr_missing'),ok?'':'bad');render()},
