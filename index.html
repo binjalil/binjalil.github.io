@@ -598,6 +598,10 @@ new_pw|كلمة المرور الجديدة|New password|نیا پاس ورڈ|�
 cur_pw_bad|كلمة المرور الحالية غير صحيحة|Current password is wrong|موجودہ پاس ورڈ غلط ہے|मौजूदा पासवर्ड गलत है|বর্তমান পাসওয়ার্ড ভুল
 pw_same|كلمة المرور الجديدة نفس القديمة|New password is the same as the old one|نیا پاس ورڈ پرانے جیسا ہے|नया पासवर्ड पुराने जैसा है|নতুন পাসওয়ার্ড পুরনোটির মতো
 pw_changed|تم تغيير كلمة المرور ✓|Password changed ✓|پاس ورڈ تبدیل ہو گیا ✓|पासवर्ड बदल गया ✓|পাসওয়ার্ড পরিবর্তন হয়েছে ✓
+pick_range|من تاريخ إلى تاريخ|Date range|تاریخ سے تاریخ تک|तारीख से तारीख तक|তারিখ থেকে তারিখ
+range_lbl|من {f} إلى {t}|{f} – {t}|{f} سے {t} تک|{f} से {t} तक|{f} থেকে {t}
+from_date|من تاريخ|From|سے|से|থেকে
+to_date|إلى تاريخ|To|تک|तक|পর্যন্ত
 onroad_hint|🚚 الرحلة في الطريق. أول ما تنزّل الحمولة اضغط الزر الأزرق وارفع صور التنزيل|🚚 Trip on the road. Once you unload, tap the blue button and upload the unloading photos|🚚 سفر جاری ہے۔ سامان اتارتے ہی نیلا بٹن دبائیں اور تصاویر اپ لوڈ کریں|🚚 यात्रा जारी है। माल उतारते ही नीला बटन दबाएँ और फ़ोटो अपलोड करें|🚚 যাত্রা চলছে। মাল নামানোর সাথে সাথে নীল বোতাম চাপুন এবং ছবি আপলোড করুন
 all_months|كل الأشهر|All months|تمام مہینے|सभी महीने|সব মাস
 approvals|طلبات الموافقة|Approval requests|||
@@ -990,7 +994,9 @@ const loc=()=>LANG+'-u-ca-gregory-nu-latn';
 const ftime=d=>{try{return new Intl.DateTimeFormat(loc(),{hour:'numeric',minute:'2-digit',day:'numeric',month:'short'}).format(d)}catch(e){return ''}};
 const fdate=d=>{if(!d)return '—';try{return new Intl.DateTimeFormat(loc(),{day:'numeric',month:'short',year:'numeric'}).format(new Date(d.length<=10?d+'T00:00:00':d))}catch(e){return d}};
 const fdt=d=>{if(!d)return '—';try{return new Intl.DateTimeFormat(loc(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(d))}catch(e){return d}};
-const fmonth=m=>{try{return new Intl.DateTimeFormat(loc(),{month:'long',year:'numeric'}).format(new Date(m+'-01T00:00:00'))}catch(e){return m}};
+const isR=m=>typeof m==='string'&&m.includes('~');
+const inP=(d,m)=>{if(!d)return false;if(isR(m)){const [f,t2]=m.split('~'),x=String(d).slice(0,10);return x>=f&&x<=t2}return String(d).slice(0,7)===m};
+const fmonth=m=>{if(isR(m)){const [f,t2]=m.split('~');return t('range_lbl',{f:fdate(f),t:fdate(t2)})}try{return new Intl.DateTimeFormat(loc(),{month:'long',year:'numeric'}).format(new Date(m+'-01T00:00:00'))}catch(e){return m}};
 const fmonthS=m=>{try{return new Intl.DateTimeFormat(loc(),{month:'short'}).format(new Date(m+'-01T00:00:00'))}catch(e){return m}};
 const nf=(n,d=2)=>(+n||0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const money=n=>`<span class="num">${nf(n)}</span> ${t('sar')}`;
@@ -1166,13 +1172,16 @@ const fuelBal=()=>r2(sum(fuelTops(),f=>+f.amount||0)-sum(fuelFills(),f=>f.amount
 const fuelOn=()=>(S.fuel||[]).length>0||DS.trucks.some(x=>x.fuelCard==='yes');
 // a fixed cost is either for one month, or repeats every month from its start month (until an optional end month)
 const fixedIn=m=>(S.fixed||[]).filter(f=>f.recur==='monthly'?(f.month<=m&&(!f.until||m<=f.until)):f.month===m);
-function truckFixed(id,m){const trk=byId('trucks',id);if(!trk)return 0;const n=Math.max(1,S.trucks.filter(x=>x.status!=='ts_stopped').length);
+function periodCtl(m){return`<div class="row noprint" style="gap:8px;flex-wrap:wrap;align-items:center"><input type="month" class="search" style="max-width:200px" value="${isR(m)?'':m}" data-ch="month" aria-label="${esc(t('month'))}"><button class="btn ${isR(m)?'':'ghost '}sm" data-act="period" data-type="month">📅 ${esc(isR(m)?fmonth(m):t('pick_range'))}</button></div>`}
+function rangeMonths(m){const [f,t2]=m.split('~'),out=[];let y=+f.slice(0,4),mo=+f.slice(5,7);while(true){const mm=`${y}-${String(mo).padStart(2,'0')}`;if(mm>t2.slice(0,7))break;
+  const dim=new Date(Date.UTC(y,mo,0)).getUTCDate(),s=mm===f.slice(0,7)?+f.slice(8,10):1,e=mm===t2.slice(0,7)?+t2.slice(8,10):dim;out.push([mm,Math.max(0,e-s+1)/dim]);mo++;if(mo>12){mo=1;y++}}return out}
+function truckFixed(id,m){if(isR(m))return r2(sum(rangeMonths(m),([mm,c])=>truckFixed(id,mm)*c));const trk=byId('trucks',id);if(!trk)return 0;const n=Math.max(1,S.trucks.filter(x=>x.status!=='ts_stopped').length);
   return r2(monthFactor(m)*((!trk.since||m>=trk.since?truckAutoFixed(trk):0)+sum(fixedIn(m).filter(f=>f.truckId===id),f=>f.amount)+sum(fixedIn(m).filter(f=>!f.truckId),f=>f.amount)/n))}
-function monthFixed(m){return r2(sum(DS.trucks.filter(x=>x.status!=='ts_stopped'||fixedIn(m).some(f=>f.truckId===x.id)),x=>truckFixed(x.id,m)))}
+function monthFixed(m){if(isR(m))return r2(sum(rangeMonths(m),([mm,c])=>monthFixed(mm)*c));return r2(sum(DS.trucks.filter(x=>x.status!=='ts_stopped'||fixedIn(m).some(f=>f.truckId===x.id)),x=>truckFixed(x.id,m)))}
 const MT_TYPES=['mt_service','mt_tyres','mt_brakes','mt_engine','mt_gear','mt_electric','mt_body','mt_other'];
-const maintIn=(m,id)=>(S.maint||[]).filter(x=>monthOf(x.date)===m&&(id?x.truckId===id:DS.trucks.some(k=>k.id===x.truckId)));
+const maintIn=(m,id)=>(S.maint||[]).filter(x=>inP(x.date,m)&&(id?x.truckId===id:DS.trucks.some(k=>k.id===x.truckId)));
 const truckMaint=(id,m)=>r2(sum(maintIn(m,id),x=>+x.cost||0));
-const tripsIn=(m,f)=>DS.trips.filter(p=>isLive(p)&&monthOf(p.loadDate)===m&&(!f||f(p)));
+const tripsIn=(m,f)=>DS.trips.filter(p=>isLive(p)&&inP(p.loadDate,m)&&(!f||f(p)));
 function fixedShare(p){if(!p.truckId||!isLive(p))return 0;const m=monthOf(p.loadDate);const n=tripsIn(m,x=>x.truckId===p.truckId).length;return n?r2(truckFixed(p.truckId,m)/n):0}
 const tripProfit=p=>r2(p.price-tripExp(p)); // fixed costs are charged to the month, not to each trip
 const tripKm=p=>(+p.odoEnd>0&&+p.odoStart>=0&&+p.odoEnd>=+p.odoStart)?(+p.odoEnd-+p.odoStart):0;
@@ -1406,8 +1415,8 @@ function routeForm(x){if(!guard('routes'))return;
    onSave:v=>{if(x)Object.assign(x,v);else S.routes.push({id:uid('r'),dept:defDept(),...v})}})}
 
 function fixedForm(x){if(!guard('fixed'))return;
-  const vm=ui.month,stopHere=x&&x.recur==='monthly'&&vm>x.month;
-  openForm({title:x?t(x.cat):t('new_fixed'),values:x?{recur:'once',...x}:{month:ui.month,cat:'fc_salaries',truckId:'',recur:'monthly'},del:!!x,delLabel:stopHere?t('fx_stop'):undefined,
+  const vm=isR(ui.month)?ui.month.split('~')[1].slice(0,7):ui.month,stopHere=x&&x.recur==='monthly'&&vm>x.month;
+  openForm({title:x?t(x.cat):t('new_fixed'),values:x?{recur:'once',...x}:{month:isR(ui.month)?ui.month.split('~')[1].slice(0,7):ui.month,cat:'fc_salaries',truckId:'',recur:'monthly'},del:!!x,delLabel:stopHere?t('fx_stop'):undefined,
    fields:[{k:'cat',l:t('category'),type:'select',opts:keyOpts(['fc_salaries','fc_rent','fc_telecom','fc_service','fc_tyres','fc_renewal','fc_other']),empty:false,full:true},
     {k:'recur',l:t('fx_recur'),type:'select',opts:[['monthly',t('fx_r_monthly')],['once',t('fx_r_once')]],empty:false,full:true},
     {k:'month',l:t('month'),type:'month',req:true,hint:t('fx_month_hint')},{k:'amount',l:t('amount')+' ('+t('sar')+')',type:'number',req:true,min:0},
@@ -1676,7 +1685,7 @@ V.truck=id=>{const x=byId('trucks',id);if(!x)return gone();const m=ui.month,ps=t
   const mt=truckMaint(id,m),rev=sum(ps,p=>p.price),ex=sum(ps,tripExp)+mt,fx=truckFixed(id,m),km=sum(ps,tripKm),lit=sum(ps,p=>sum(p.expenses.filter(e=>e.type==='ex_diesel'),e=>e.liters||0));
   const docRow=k=>{const d=x.docs&&x.docs[k];const n=d?daysBetween(T0,d):null;return`<dt>${esc(t(k))}</dt><dd>${d?fdate(d):'—'} ${n!==null&&n<=(+S.settings.alertDays||30)?pill(n<0?'expired':'expiry',n<0?'bad':'warn'):''}</dd>`};
   return bar(x.plate,[x.make,x.model,x.year].filter(Boolean).join(' '),can('fleet')?`<button class="iconbtn" data-act="truck-edit" aria-label="${esc(t('edit'))}">${IC.wrench}</button>`:'')+`<main class="stack">
-  <div class="row"><input type="month" class="search" style="max-width:200px" value="${m}" data-ch="month" aria-label="${esc(t('month'))}">${pill(tStatus(x),TRUCK_ST[tStatus(x)])}</div>
+  <div class="row">${periodCtl(m)}${pill(tStatus(x),TRUCK_ST[tStatus(x)])}</div>
   <div class="kpis"><div class="kpi"><div class="l">${esc(t('trips_count'))}</div><div class="v">${int(ps.length)}</div></div>${can('finance')?`<div class="kpi"><div class="l">${esc(t('net_profit'))}</div><div class="v ${rev-ex-fx<0?'negv':''}">${int(rev-ex-fx)} <small>${t('sar')}</small></div></div>
    <div class="kpi"><div class="l">${esc(t('revenue'))}</div><div class="v">${int(rev)} <small>${t('sar')}</small></div></div><div class="kpi"><div class="l">${esc(t(mt?'var_costs_all':'var_costs'))}</div><div class="v">${int(ex)} <small>${t('sar')}</small></div>${mt?`<div class="small muted" style="margin-top:2px">${esc(t('trips'))} <span class="num">${int(ex-mt)}</span> · ${esc(t('maint_short'))} <span class="num">${int(mt)}</span></div>`:''}</div>
    <div class="kpi"><div class="l">${esc(t('fixed_costs'))}</div><div class="v">${int(fx)} <small>${t('sar')}</small></div></div>`:''}<div class="kpi"><div class="l">${esc(t('l100'))}</div><div class="v">${km?nf(lit/km*100,1):'—'}</div></div></div>
@@ -1685,7 +1694,7 @@ V.truck=id=>{const x=byId('trucks',id);if(!x)return gone();const m=ui.month,ps=t
   ${sec(t('general_info'),`<div class="card stack"><dl class="kv"><dt>${esc(t('trailer'))}</dt><dd>${esc(t(x.trailer))}</dd><dt>${esc(t('capacity'))}</dt><dd class="num">${esc(x.cap||'—')}</dd><dt>${esc(t('odometer'))}</dt><dd>${int(tOdo(x))}</dd>
    <dt>${esc(t('service_every'))}</dt><dd>${int(x.serviceEvery||0)} · ${esc(t('last_service'))} ${int(x.lastService||0)}</dd><dt>${esc(t('ownership'))}</dt><dd>${esc(t(x.own))}${x.own==='own_loan'?' · '+money(x.installment):''}</dd><dt>${esc(t('ins_annual'))}</dt><dd>${money(x.insAnnual)}</dd>
    <dt>${esc(t('drivers'))}</dt><dd>${esc(truckDrivers(id).map(d=>d.name).join('، ')||'—')}</dd></dl>${can('fleet')?`<button class="btn sec sm" data-act="truck-service">${IC.wrench}${esc(t('record_service'))}</button>`:''}</div>`)}
-  ${(()=>{const ms=(S.maint||[]).filter(y=>y.truckId===id).sort((a,b)=>a.date<b.date?1:-1),inM=ms.filter(y=>monthOf(y.date)===m);
+  ${(()=>{const ms=(S.maint||[]).filter(y=>y.truckId===id).sort((a,b)=>a.date<b.date?1:-1),inM=ms.filter(y=>inP(y.date,m));
     return sec(t('maint_log'),`${inM.length?`<p class="muted small" style="margin:0 0 6px">${esc(t('maint_month'))}: <b class="num">${money(mt)}</b> · ${esc(t('head'))} <span class="num">${nf(sum(inM.filter(y=>y.part==='head'),y=>+y.cost||0),0)}</span> · ${esc(t('trailer_part'))} <span class="num">${nf(sum(inM.filter(y=>y.part==='trailer'),y=>+y.cost||0),0)}</span></p>`:''}<div class="list">${ms.slice(0,30).map(y=>`<button class="item" data-act="maint-edit" data-id="${y.id}"><span class="ic">${IC.wrench}</span><span class="t"><b>${esc(t(y.type))} · ${esc(t(y.part==='trailer'?'trailer_part':'head'))}</b><span>${fdate(y.date)}${y.workshop?' · '+esc(y.workshop):''}</span></span><b class="num">${nf(y.cost,0)}</b></button>`).join('')||emptyBox()}</div>`,can('fleet')||can('expenses')||needsAppr()?`<button class="btn sec sm" data-act="maint-new">${IC.plus}${esc(t('add'))}</button>`:'')})()}
   ${sec(t('trips'),ps.length?`<div class="list">${ps.slice().reverse().map(tripItem).join('')}</div>`:emptyBox())}
   ${sec(t('tyres'),`<div class="list">${S.tyres.filter(y=>y.truckId===id).map(y=>`<button class="item" data-act="tyre-edit" data-id="${y.id}"><span class="ic">${IC.tyre}</span><span class="t"><b>${esc(y.pos)}</b><span>${esc(y.brand||'')} · <span class="num">${nf(Math.max(0,(+x.odo)-(+y.odo||0)),0)}</span> ${t('km')}</span></span>${pill(y.status,y.status==='ty_ok'?'good':y.status==='ty_repaired'?'warn':'bad')}</button>`).join('')||emptyBox()}</div>`,can('fleet')?`<button class="btn sec sm" data-act="tyre-new" data-id="${id}">${IC.plus}${esc(t('add'))}</button>`:'')}
@@ -1694,7 +1703,7 @@ V.truck=id=>{const x=byId('trucks',id);if(!x)return gone();const m=ui.month,ps=t
 V.driver=id=>{const d=byId('drivers',id);if(!d)return gone();const m=ui.month,ps=tripsIn(m,p=>p.driverId===id),tx=S.driverTx.filter(x=>x.driverId===id).sort((a,b)=>a.date<b.date?1:-1);
   const bal=sum(tx,x=>x.type==='advance'?x.amount:-x.amount);
   return bar(d.name,t(d.status),can('fleet')?`<button class="iconbtn" data-act="driver-edit" aria-label="${esc(t('edit'))}">${IC.wrench}</button>`:'')+`<main class="stack">
-  <input type="month" class="search" style="max-width:200px" value="${m}" data-ch="month" aria-label="${esc(t('month'))}">
+  ${periodCtl(m)}
   <div class="kpis"><div class="kpi"><div class="l">${esc(t('trips_count'))}</div><div class="v">${int(ps.length)}</div></div><div class="kpi"><div class="l">${esc(t('revenue'))}</div><div class="v">${int(sum(ps,p=>p.price))} <small>${t('sar')}</small></div></div></div>
   <div class="card"><dl class="kv"><dt>${esc(t('phone'))}</dt><dd class="num">${esc(d.phone||'—')}</dd><dt>${esc(t('id_no'))}</dt><dd class="num">${esc(d.idNo||'—')}</dd><dt>${esc(t('id_exp'))}</dt><dd>${fdate(d.idExp)}</dd><dt>${esc(t('lic_exp'))}</dt><dd>${fdate(d.licExp)}</dd>
    ${can('finance')?`<dt>${esc(t('salary'))}</dt><dd>${money(d.salary)}</dd><dt>${esc(t('allowances'))}</dt><dd>${money(d.allow)}</dd>`:''}<dt>${esc(t('exp_mode'))}</dt><dd>${esc(t(d.mode))} · ${money(d.rate)}</dd><dt>${esc(t('assigned_truck'))}</dt><dd>${esc(plateOf(d.truckId))}</dd></dl></div>
@@ -1708,14 +1717,14 @@ V.clients=()=>{const ct=ui.clientTab;let body='',add='';
   return bar(t('clients'))+`<main class="stack">${pc&&(isMgr()||needsAppr())?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">⏳ ${esc(t('appr_clients_n',{n:pc}))}</button>`:''}<div class="seg">${[['clients','clients'],['routes','routes']].map(([k,l])=>`<button data-act="client-tab" data-id="${k}" aria-pressed="${ct===k}">${esc(t(l))}</button>`).join('')}</div>${body}</main>
   ${(ct==='clients'?can('clients')||can('trips'):can('routes'))?`<button class="fab" data-act="${add}" aria-label="${esc(t('add'))}">${IC.plus}</button>`:''}`};
 
-const clientTrips=(id,m)=>DS.trips.filter(p=>p.clientId===id&&p.status==='delivered'&&(!m||monthOf(p.loadDate)===m)).sort((a,b)=>a.loadDate<b.loadDate?1:-1);
+const clientTrips=(id,m)=>DS.trips.filter(p=>p.clientId===id&&p.status==='delivered'&&(!m||inP(p.loadDate,m))).sort((a,b)=>a.loadDate<b.loadDate?1:-1);
 V.client=id=>{const c=byId('clients',id);if(!c)return gone();const allPs=clientTrips(id),cms=[...new Set(allPs.map(p=>monthOf(p.loadDate)).filter(Boolean))].sort().reverse();
-  if(ui.cm&&!cms.includes(ui.cm))ui.cm='';const ps=clientTrips(id,ui.cm),T0=today();
+  if(ui.cm&&!isR(ui.cm)&&!cms.includes(ui.cm))ui.cm='';const ps=clientTrips(id,ui.cm),T0=today();
   const b=clientBalance(id),mb=sum(ps,p=>Math.max(0,tripDue(p)));
   return bar(c.name,t(c.terms),(can('clients')||can('trips'))?`<button class="iconbtn" data-act="client-edit" aria-label="${esc(t('edit'))}">${IC.wrench}</button>`:'')+`<main class="stack">
   <div class="kpis"><div class="kpi hero"><div class="l">${esc(t('balance'))}</div><div class="v">${money(b)}</div></div><div class="kpi"><div class="l">${esc(t('trips_count'))}</div><div class="v">${int(ps.length)}</div></div><div class="kpi"><div class="l">${esc(t('credit_limit'))}</div><div class="v">${c.limit?int(c.limit):'—'}</div></div></div>
   <div class="card"><dl class="kv"><dt>${esc(t('cr'))}</dt><dd class="num">${esc(c.cr||'—')}</dd><dt>${esc(t('vat_no'))}</dt><dd class="num">${esc(c.vatNo||'—')}</dd><dt>${esc(t('contact'))}</dt><dd>${esc(c.contact||'—')}</dd><dt>${esc(t('phone'))}</dt><dd class="num">${esc(c.phone||'—')}</dd><dt>${esc(t('address'))}</dt><dd>${esc(c.address||'—')}</dd></dl></div>
-  ${cms.length?`<select class="search" data-ch="cm" aria-label="${esc(t('month'))}" style="font-weight:600">${[['',t('all_months')],...cms.map(m=>[m,fmonth(m)])].map(([v,l])=>`<option value="${v}" ${(ui.cm||'')===v?'selected':''}>${esc(l)}</option>`).join('')}</select>`:''}
+  <div class="row" style="gap:8px;flex-wrap:wrap">${cms.length?`<select class="search" data-ch="cm" aria-label="${esc(t('month'))}" style="font-weight:600">${[['',t('all_months')],...(isR(ui.cm)?[[ui.cm,fmonth(ui.cm)]]:[]),...cms.map(m=>[m,fmonth(m)])].map(([v,l])=>`<option value="${v}" ${(ui.cm||'')===v?'selected':''}>${esc(l)}</option>`).join('')}</select>`:''}<button class="btn ghost sm" data-act="period" data-type="cm">📅 ${esc(t('pick_range'))}</button></div>
   ${sec(t('statement')+(ui.cm?' · '+fmonth(ui.cm):''),ps.length?`<div class="tablewrap"><table><thead><tr><th>${esc(t('trip_no'))}</th><th>${esc(t('date'))}</th><th>${esc(t('total_vat'))}</th><th>${esc(t('paid'))}</th><th>${esc(t('remaining'))}</th><th>${esc(t('due_date'))}</th></tr></thead><tbody>
    ${ps.map(p=>{const d=tripDue(p),dd=dueDateOf(p);return`<tr data-act="open" data-type="trip" data-id="${p.id}" style="cursor:pointer"><td class="num">${p.no}</td><td>${fdate(p.loadDate)}</td><td class="num">${nf(tripTotal(p))}</td><td class="num">${nf(tripPaid(p))}</td><td class="num ${d>.01?'negv':''}">${nf(Math.max(0,d))}</td><td>${d>.01&&dd<T0?pill('overdue','bad'):fdate(dd)}</td></tr>`}).join('')}</tbody>
    <tfoot><tr><td colspan="2">${esc(t('total'))}</td><td class="num">${nf(sum(ps,tripTotal))}</td><td class="num">${nf(sum(ps,tripPaid))}</td><td class="num">${nf(ui.cm?mb:b)}</td><td></td></tr></tfoot></table></div>`:emptyBox())}
@@ -1763,9 +1772,9 @@ V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','fixed_costs',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797617871</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797620474</p></main>`};
 
-V.fixed=()=>{const m=ui.month,list=fixedIn(m);
+V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m);
   const autoRows=DS.trucks.filter(x=>x.status!=='ts_stopped').map(x=>`<tr><td>${esc(x.plate)}</td><td class="num">${nf((+x.insAnnual||0)/12)}</td><td class="num">${nf(x.own==='own_loan'?x.installment:0)}</td><td class="num">${nf(sum(truckDrivers(x.id),d=>(+d.salary||0)+(+d.allow||0)))}</td><td class="num"><b>${nf(truckFixed(x.id,m))}</b></td><td class="num">${int(tripsIn(m,p=>p.truckId===x.id).length)}</td></tr>`).join('');
   const pf=apprPending().filter(a=>a.kind==='fixed').length;
   return bar(t('fixed_costs'),fmonth(m))+`<main class="stack">${pf&&(isMgr()||needsAppr())?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">⏳ ${esc(t('appr_fixed_n',{n:pf}))}</button>`:''}<input type="month" class="search" style="max-width:200px" value="${m}" data-ch="month" aria-label="${esc(t('month'))}">
@@ -1783,7 +1792,7 @@ V.reports=()=>{const m=ui.month,st=monthStats(m),ps=tripsIn(m),rt=ui.repTab;
   if(rt==='truck')cols.push(['l100',t('l100')]);if(rt==='client')cols.push(['due',t('balance')]);if(rt==='route')cols.push(['avg',t('avg_profit')]);
   rows.forEach(r=>r.avg=r.trips?r.net/r.trips:0);ui._repCols=cols;
   const cell=(r,k)=>k==='n'?esc(r.n):k==='trips'||k==='km'?int(r[k]):k==='l100'?(r.l100?nf(r.l100,1):'—'):`<span class="num ${k==='net'&&r.net<0?'negv':''}">${nf(r[k])}</span>`;
-  return bar(t('reports'),fmonth(m))+`<main class="stack"><div class="row noprint"><input type="month" class="search" style="max-width:200px" value="${m}" data-ch="month" aria-label="${esc(t('month'))}"><button class="btn ghost sm" data-act="print">${IC.printer}${esc(t('print'))}</button></div>
+  return bar(t('reports'),fmonth(m))+`<main class="stack"><div class="row noprint">${periodCtl(m)}<button class="btn ghost sm" data-act="print">${IC.printer}${esc(t('print'))}</button></div>
   ${sec(t('rep_summary'),`<div class="card sum"><div class="spread"><span>${esc(t('trips_count'))}</span><b>${int(st.trips)}</b></div><div class="spread"><span>${esc(t('revenue'))}</span><span>${money(st.rev)}</span></div><div class="spread muted"><span>− ${esc(t('var_costs'))}</span><span>${money(st.vexp)}</span></div><div class="spread muted"><span>− ${esc(t('fixed_costs'))}</span><span>${money(st.fixed)}</span></div><div class="spread tot"><span>${esc(t('net_profit'))}</span><span class="${st.net<0?'negv':'pos'}">${money(st.net)}</span></div></div>`)}
   <div class="seg noprint">${['truck','driver','client','route'].map(k=>`<button data-act="rep-tab" data-id="${k}" aria-pressed="${rt===k}">${esc(t('by_'+k))}</button>`).join('')}</div>
   ${rows.length?`<div class="tablewrap"><table><thead><tr>${cols.map(c=>`<th>${esc(c[1])}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${cell(r,c[0])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:emptyBox()}
@@ -1796,7 +1805,7 @@ function fuelHomeCard(){if(!can('pay')||!fuelOn())return'';const b=fuelBal(),low
 V.fuel=()=>{const m=ui.month,b=fuelBal(),lo=+S.settings.fuelLow||0;
   const all=[...fuelTops().map(f=>({...f,kind:'topup',amount:+f.amount||0})),...fuelFills()].sort((x,y)=>(x.date||'')<(y.date||'')?-1:(x.date||'')>(y.date||'')?1:(x.kind==='topup'?-1:1));
   let run=0;for(const x of all){run=r2(run+(x.kind==='topup'?x.amount:-x.amount));x.bal=run}
-  const inM=all.filter(x=>(x.date||'').slice(0,7)===m).reverse();
+  const inM=all.filter(x=>inP(x.date,m)).reverse();
   const tops=sum(inM.filter(x=>x.kind==='topup'),x=>x.amount),fills=sum(inM.filter(x=>x.kind==='fill'),x=>x.amount);
   const byTruck=DS.trucks.filter(x=>x.fuelCard==='yes'||inM.some(f=>f.truckId===x.id)).map(x=>[x.plate,sum(inM.filter(f=>f.kind==='fill'&&f.truckId===x.id),f=>f.amount)]);
   const pend=apprPending().filter(a=>a.kind==='fuel').length;
@@ -1805,7 +1814,7 @@ V.fuel=()=>{const m=ui.month,b=fuelBal(),lo=+S.settings.fuelLow||0;
   return bar(t('fuel_cards'),fmonth(m))+`<main class="stack">${pend?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">⏳ ${esc(t('appr_fuel_n',{n:pend}))}</button>`:''}
    <div class="kpis"><div class="kpi hero" ${b<=lo?'style="background:var(--bad)"':''}><div class="l">${esc(t('fuel_balance'))}${b<=lo?' · '+esc(t('fuel_low')):''}</div><div class="v">${money(b)}</div></div></div>
    <div class="row"><button class="btn good" data-act="fuel-new">${IC.plus}${esc(t('fuel_topup'))}</button>${isMgr()?`<button class="btn ghost sm" data-act="fuel-low">${esc(t('fuel_low_set',{a:moneyT(lo)}))}</button>`:''}</div>
-   <input type="month" class="search" style="max-width:200px" value="${m}" data-ch="month" aria-label="${esc(t('month'))}">
+   ${periodCtl(m)}
    <div class="kpis"><div class="kpi"><div class="l">${esc(t('fuel_tops_m'))}</div><div class="v num" style="color:var(--good)">${money(tops)}</div></div><div class="kpi"><div class="l">${esc(t('fuel_fills_m'))}</div><div class="v num" style="color:var(--bad)">${money(fills)}</div></div></div>
    ${byTruck.length?sec(t('fuel_by_truck'),`<div class="card stack" style="gap:6px">${byTruck.map(([pl,a])=>`<div class="spread small"><span>${esc(pl)}</span><b class="num">${money(a)}</b></div>`).join('')}</div>`):''}
    ${sec(t('fuel_statement'),inM.length?`<div class="list">${inM.map(row).join('')}</div>`:emptyBox())}
@@ -1910,6 +1919,9 @@ const ACT={
    if(pw.length<6)return toast(t('pw_rule'),'bad');if(pw!==pw2)return toast(t('pw_mismatch'),'bad');
    const a=pd.role==='driver'?byId('drivers',pd.id):byId('users',pd.id);if(!a)return;await setPw(a,pw);
    SES={id:a.id,name:a.name,role:pd.role};ui.pend=null;ui.lmode='login';$('#toast').hidden=true;try{localStorage.setItem(SES_KEY,JSON.stringify(SES))}catch(e){}log(`${t('set_pw_title')}: ${a.name}`);save();toast(t('saved'));ui.tab='home';ui.stack=[];render()},
+ 'period':(id,el)=>{const key=el.dataset.type,cur0=ui[key]||'',T0=today();const [f0,t0]=isR(cur0)?cur0.split('~'):[(cur0&&cur0.length===7?cur0:T0.slice(0,7))+'-01',T0];
+   openForm({title:t('pick_range'),values:{f:f0,t:t0},fields:[{k:'f',l:t('from_date'),type:'date',req:1},{k:'t',l:t('to_date'),type:'date',req:1}],
+    onSave:v=>{let f=v.f,t2=v.t;if(f>t2)[f,t2]=[t2,f];ui[key]=f+'~'+t2;closeSheet();render();return false}})},
  'chpw':()=>openForm({title:t('change_pw'),intro:t('pw_rule'),fields:[{k:'cur',l:t('cur_pw'),type:'password',req:1,full:1},{k:'nw',l:t('new_pw'),type:'password',req:1,full:1},{k:'nw2',l:t('password2'),type:'password',req:1,full:1}],
    onSave:v=>{if(String(v.nw).length<6)return t('pw_rule');if(v.nw!==v.nw2)return t('pw_mismatch');if(v.nw===v.cur)return t('pw_same');
     toast(t('loading'));clChangePw(v.cur,v.nw).then(()=>{closeSheet();toast(t('pw_changed'))}).catch(e=>toast(e.badcur?t('cur_pw_bad'):e.offline?t('offline'):t('server_err'),'bad'));return false}}),
