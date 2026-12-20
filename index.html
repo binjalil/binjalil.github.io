@@ -638,6 +638,11 @@ appr_no|رفض|Reject|||
 appr_by|من|By|||
 appr_sub_mgr|تعديلات المحاسب تنتظر موافقتك|Accountant changes awaiting you|||
 appr_sub_acc|طلباتك وحالتها|Your requests and their status|||
+appr_chg|تعديل|Changed|تبدیلی|बदला|পরিবর্তন
+appr_full|تفاصيل العنصر كاملة · المعدّل باللون البرتقالي|Full details · changes highlighted|مکمل تفصیل · تبدیلیاں نمایاں|पूरा विवरण · बदलाव हाइलाइट|সম্পূর্ণ বিবরণ · পরিবর্তন চিহ্নিত
+appr_nchg|حقل تغيّر|field(s) changed|تبدیلیاں|बदलाव|পরিবর্তন
+appr_del_full|تفاصيل العنصر المطلوب حذفه|Item requested for deletion|حذف کی درخواست والی چیز|हटाने का अनुरोध|মুছে ফেলার অনুরোধ
+appr_open_trip|فتح الرحلة|Open trip|سفر کھولیں|यात्रा खोलें|ট্রিপ খুলুন
 appr_none|ما فيه طلبات بانتظار الموافقة|No pending requests|||
 appr_history|الطلبات السابقة|Previous requests|||
 appr_clients_n|{n} طلب عميل بانتظار موافقة المدير|{n} client request(s) awaiting approval|||
@@ -1128,8 +1133,15 @@ const apprTitle=a=>t('appr_'+a.kind+'_'+a.op);
 function apprDiff(a){const fl={pay:[['amount','amount'],['date','date'],['method','method'],['ref','ref'],['bank','bank']],client:[['name','name'],['cr','cr'],['vatNo','vat_no'],['contact','contact'],['phone','phone'],['address','address'],['terms','terms'],['days','credit_days'],['limit','credit_limit']],fuel:[['amount','amount'],['date','date'],['ref','ref'],['note','notes']],maint:[['part','maint_part'],['type','ex_type'],['date','date'],['cost','amount'],['odo','odometer'],['workshop','workshop'],['note','notes']],exp:[['type','ex_type'],['amount','amount'],['date','date'],['pay','fuel_pay'],['liters','liters_n'],['station','station'],['desc','desc']],fixed:[['cat','category'],['recur','fx_recur'],['month','month'],['until','fx_until_l'],['amount','amount'],['truckId','applies_to'],['note','notes']]}[a.kind]||[];
   const fmt=(k,v)=>v===undefined||v===null||v===''?'—':k==='method'||k==='terms'||k==='cat'||((a.kind==='exp'||a.kind==='maint')&&k==='type')?t(v):a.kind==='maint'&&k==='part'?t(v==='trailer'?'trailer_part':'head'):k==='cost'?moneyT(v):a.kind==='exp'&&k==='pay'?t('fuel_pay_'+v):k==='truckId'?(v?plateOf(v):t('general')):k==='amount'||k==='limit'?moneyT(v):k==='date'?fdate(v):k==='month'||k==='until'?fmonth(v):k==='recur'?t(v==='monthly'?'fx_r_monthly':'fx_r_once'):String(v);
   return fl.map(([k,l])=>{const b=a.before?a.before[k]:undefined,n=a.after?a.after[k]:undefined;
-    if(a.op==='edit'){if(String(b??'')===String(n??''))return'';return`<div class="spread small"><span class="muted">${esc(t(l))}</span><span><s class="muted">${esc(fmt(k,b))}</s> ← <b>${esc(fmt(k,n))}</b></span></div>`}
+    if(a.op==='edit'){const nv=n===undefined?b:n;if(String(b??'')===String(nv??'')){if(b===undefined||b===null||b==='')return'';return`<div class="spread small"><span class="muted">${esc(t(l))}</span><span>${esc(fmt(k,b))}</span></div>`}
+      return`<div class="spread small" style="background:var(--amber-soft);border-radius:8px;padding:6px 8px;margin:0 -8px"><span><b>${esc(t(l))}</b> <span class="pill warn" style="font-size:10px;padding:1px 6px">${esc(t('appr_chg'))}</span></span><span><s class="muted">${esc(fmt(k,b))}</s> ← <b>${esc(fmt(k,nv))}</b></span></div>`}
     const v=a.op==='del'?b:n;if(v===undefined||v===null||v==='')return'';return`<div class="spread small"><span class="muted">${esc(t(l))}</span><b>${esc(fmt(k,v))}</b></div>`}).join('')}
+function apprCtx(a){const p=a.tripId?byId('trips',a.tripId):null;
+  if(p)return`<div class="note small" style="margin:0"><b>${esc(t('trip'))} #${esc(p.no)}</b> · ${esc(p.from)} ${arrow()} ${esc(p.to)}${p.clientId?' · '+esc(clientName(p.clientId)):''}${p.truckId?' · '+esc(plateOf(p.truckId)):''}${p.driverId?' · '+esc(driverName(p.driverId)):''}${p.date?' · '+fdate(p.date):''}</div>
+    <button class="btn ghost sm" data-act="open" data-type="trip" data-id="${p.id}">${esc(t('appr_open_trip'))}</button>`;
+  if(a.kind==='maint'){const x=(S.maint||[]).find(y=>y.id===a.maintId),tid=(x&&x.truckId)||(a.before&&a.before.truckId);if(tid)return`<div class="note small" style="margin:0"><b>${esc(t('truck'))}:</b> ${esc(plateOf(tid))}</div>`}
+  return''}
+function apprNchg(a){if(a.op!=='edit'||!a.after)return 0;return Object.keys(a.after).filter(k=>String((a.before||{})[k]??'')!==String(a.after[k]??'')).length}
 function applyAppr(a){const miss=()=>{a.status='rejected';a.note=t('appr_missing');return false};
   if(a.kind==='pay'){const p=byId('trips',a.tripId);if(!p)return miss();
     if(a.op==='add')p.payments.push({...a.after,id:uid('y'),by:a.by});
@@ -1782,7 +1794,7 @@ V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','fixed_costs',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797688475</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797776383</p></main>`};
 
 V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m);
   const autoRows=DS.trucks.filter(x=>x.status!=='ts_stopped').map(x=>`<tr><td>${esc(x.plate)}</td><td class="num">${nf((+x.insAnnual||0)/12)}</td><td class="num">${nf(x.own==='own_loan'?x.installment:0)}</td><td class="num">${nf(sum(truckDrivers(x.id),d=>(+d.salary||0)+(+d.allow||0)))}</td><td class="num"><b>${nf(truckFixed(x.id,m))}</b></td><td class="num">${int(tripsIn(m,p=>p.truckId===x.id).length)}</td></tr>`).join('');
@@ -1838,7 +1850,9 @@ function fuelForm(x){if(!can('pay'))return;
 V.approvals=()=>{const all=apprVisible().slice().sort((a,b)=>a.at<b.at?1:-1),pend=all.filter(a=>a.status==='pending'),done=all.filter(a=>a.status!=='pending').slice(0,40);
   const card=a=>`<div class="card stack" style="gap:8px"><div class="spread"><b>${esc(apprTitle(a))}</b>${a.status==='pending'?`<span class="pill warn">${esc(t('appr_waiting'))}</span>`:a.status==='approved'?`<span class="pill good">${esc(t('appr_approved'))}</span>`:`<span class="pill bad">${esc(t('appr_rejected'))}</span>`}</div>
     ${a.label?`<div class="small">${esc(a.label)}</div>`:''}
-    <div class="stack" style="gap:4px">${apprDiff(a)}</div>
+    ${a.status==='pending'?apprCtx(a):''}
+    ${a.op==='edit'?`<div class="muted xs">${esc(t('appr_full'))}${apprNchg(a)?` · <b style="color:var(--amber)">${apprNchg(a)} ${esc(t('appr_nchg'))}</b>`:''}</div>`:a.op==='del'?`<div class="muted xs">${esc(t('appr_del_full'))}</div>`:''}
+    <div class="stack" style="gap:6px">${apprDiff(a)}</div>
     <div class="muted xs">${esc(t('appr_by'))}: ${esc(a.by||'—')} · ${fdt(a.at)}${a.decidedBy?` · ${esc(a.status==='approved'?t('appr_approved'):t('appr_rejected'))}: ${esc(a.decidedBy)} ${fdt(a.decidedAt)}`:''}${a.note?` · ${esc(a.note)}`:''}</div>
     ${a.status==='pending'&&isMgr()?`<div class="row"><button class="btn good" data-act="appr-ok" data-id="${a.id}">${IC.check}${esc(t('appr_ok'))}</button><button class="btn ghost" style="color:var(--bad)" data-act="appr-no" data-id="${a.id}">${esc(t('appr_no'))}</button></div>`:''}</div>`;
   return bar(t('approvals'),isMgr()?t('appr_sub_mgr'):t('appr_sub_acc'))+`<main class="stack">
