@@ -523,6 +523,53 @@ export_pdf|تصدير PDF|Export PDF|||
 period|الفترة|Period|||
 stmt_trips_n|عدد الرحلات: {n}|Trips: {n}|||
 pdf_hint|اضغط الزر، وبعدها من شاشة الطباعة اختر «حفظ PDF» أو شارك الملف (في الآيفون: افتح المعاينة بإصبعين وشاركها).|Tap the button, then choose "Save as PDF" or share from the print screen.|||
+opcosts|تكاليف الإدارة والتشغيل|Admin & operating costs|انتظامی و آپریٹنگ اخراجات|प्रशासन व संचालन लागत|প্রশাসন ও পরিচালন খরচ
+sec_admin|تكاليف الإدارة|Admin costs|انتظامی اخراجات|प्रशासन लागत|প্রশাসনিক খরচ
+sec_admin_note|عامة على المؤسسة، وتتوزع على الشاحنات في تقرير الشاحنة|Company-wide, shared across trucks in truck reports|||
+sec_idle|السواقين بدون شاحنة|Drivers without a truck|بغیر ٹرک ڈرائیور|बिना ट्रक ड्राइवर|ট্রাকবিহীন চালক
+sec_idle_note|راتب وبدلات أي سائق ما عنده شاحنة تنحسب هنا تلقائياً. أول ما يستلم شاحنة تنتقل عليها من ذاك الشهر|Pay of drivers without a truck counts here; once assigned a truck it moves to that truck from that month|||
+sec_trucks|تكاليف الشاحنات|Truck costs|ٹرک اخراجات|ट्रक लागत|ট্রাক খরচ
+no_idle|كل السواقين عندهم شاحنات|All drivers have trucks|||
+no_truck|بدون شاحنة|No truck|بغیر ٹرک|बिना ट्रक|ট্রাক নেই
+on_truck|على شاحنة {p}|on truck {p}|||
+drv_extra|مصاريف إضافية للسواقين|Extra driver costs|||
+new_admcost|تكلفة إدارة|Admin cost|||
+new_drvcost|مصروف سائق|Driver cost|||
+new_trkcost|تكلفة شاحنة|Truck cost|||
+fx_r_annual|📅 سنوي (يتوزع على 12 شهر)|📅 Yearly (spread over 12 months)|||
+fx_annual_tag|سنوي {a} ÷ 12|Yearly {a} ÷ 12|||
+fx_amount_hint|إذا اخترت سنوي اكتب المبلغ السنوي كامل|For yearly, enter the full yearly amount|||
+fc_workcard|كروت العمل|Work permits|||
+fc_iqama|الإقامات|Iqamas|||
+fc_saudization|السعودة|Saudization|||
+fc_gosi|التأمينات الاجتماعية|GOSI|||
+fc_admincar|مصاريف سيارة الإدارة|Admin car expenses|||
+fc_insurance|تأمين|Insurance|||
+dc_iqama|إقامة|Iqama|||
+dc_workcard|كرت عمل|Work permit|||
+dc_medical|تأمين طبي|Medical insurance|||
+dc_housing|سكن|Housing|||
+dc_tickets|تذاكر|Tickets|||
+dc_other|أخرى|Other|||
+dp_title|الإهلاك|Depreciation|فرسودگی|मूल्यह्रास|অবচয়
+dp_short|إهلاك|Depr.|||
+dp_note|الإهلاك = (سعر الشراء − القيمة المتبقية) ÷ عدد الأشهر. إهلاك الشاحنة تحطه من بيانات الشاحنة، وسيارات الإدارة من هنا|Depreciation = (price − residual) ÷ months. Truck depreciation is set in the truck's details|||
+dp_price|سعر الشراء (للإهلاك)|Purchase price (for depreciation)|||
+dp_hint|اختياري: للإهلاك الشهري|Optional: for monthly depreciation|||
+dp_month|شهر الشراء|Purchase month|||
+dp_life|العمر بالسنوات|Useful life (years)|||
+dp_salvage|القيمة المتبقية بعد العمر|Residual value|||
+dp_life_n|{n} سنوات|{n} yrs|||
+new_asset|سيارة أو أصل للإدارة|Admin vehicle / asset|||
+asset_name|الاسم|Name|||
+asset_hint|مثال: سيارة الإدارة كامري 2024|e.g. Admin car|||
+my_cats|بنود أضفتها|My categories|||
+my_cats_none|ما أضفت بنود للحين. البنود الجاهزة موجودة في كل قسم|No custom categories yet|||
+new_cat|بند جديد|New category|||
+cat_scope|القسم|Section|||
+cat_name|اسم البند|Category name|||
+cat_used|البند مستخدم، ما ينحذف|Category in use|||
+alloc_note2|تكاليف الإدارة والسواقين بدون شاحنة وإهلاك سيارات الإدارة تتوزع بالتساوي على الشاحنات في «الإجمالي»|Admin, idle-driver and admin-asset costs are shared equally across trucks in Total|||
 fx_stop|إيقاف من هذا الشهر|Stop from this month|||
 fx_recur|التكرار|Repeat|||
 fx_r_monthly|🔁 يتكرر كل شهر|🔁 Every month|||
@@ -1063,7 +1110,7 @@ async function hydratePhotos(root){for(const img of root.querySelectorAll('img[d
 function shrink(file){return new Promise(res=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const m=1000,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.6))};im.onerror=()=>res(null);im.src=fr.result};fr.onerror=()=>res(null);fr.readAsDataURL(file)})}
 
 /* ---------- state ---------- */
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('⚠ storage full','bad')}if(CL.ready)clQueue()}
+function save(){try{if(S&&S.drivers)trackDriverTrucks()}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('⚠ storage full','bad')}if(CL.ready)clQueue()}
 function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify(PREFS))}catch(e){}}
 function log(msg){S.log.unshift({id:uid('l'),at:nowISO(),by:SES?SES.name:'',msg});S.log.length=Math.min(S.log.length,300)}
 const byId=(arr,id)=>(S[arr]||[]).find(x=>x.id===id);
@@ -1075,6 +1122,7 @@ function migrate(){let ch=false;const ids={u1:'1012345678',u2:'1023456789',u3:'2
   for(const p of S.trips){if(p.status==='scheduled'){p.status='accepted';ch=true}if(!p.events){p.events=[];ch=true}for(const k of['loadDocs','cargoPhotos','unloadDocs'])if(!p[k]){p[k]=[];ch=true}}
   if(!S.maint){S.maint=[];ch=true}
   if(!S.approvals){S.approvals=[];ch=true}
+  for(const d of S.drivers||[])if(d._lt===undefined){d._lt=d.truckId||'';ch=true}
   if(!S.fuel){S.fuel=[];ch=true}
   if(!S.depts||!S.depts.length){S.depts=DEPTS0.map(d=>({...d}));ch=true}
   for(const c of['trips','trucks','drivers','clients','routes'])for(const x of S[c])if(!x.dept){x.dept=S.depts[0].id;ch=true}
@@ -1130,8 +1178,8 @@ const apprVisible=()=>(S.approvals||[]).filter(a=>isMgr()||a.byId===(SES&&SES.id
 function submitAppr(o){(S.approvals=S.approvals||[]).push({id:uid('a'),status:'pending',by:SES.name,byId:SES.id,at:nowISO(),...o});
   log(`${t('appr_req')}: ${apprTitle(o)}${o.label?' · '+o.label:''}`);setTimeout(()=>toast(t('appr_sent')),50)}
 const apprTitle=a=>t('appr_'+a.kind+'_'+a.op);
-function apprDiff(a){const fl={pay:[['amount','amount'],['date','date'],['method','method'],['ref','ref'],['bank','bank']],client:[['name','name'],['cr','cr'],['vatNo','vat_no'],['contact','contact'],['phone','phone'],['address','address'],['terms','terms'],['days','credit_days'],['limit','credit_limit']],fuel:[['amount','amount'],['date','date'],['ref','ref'],['note','notes']],maint:[['part','maint_part'],['type','ex_type'],['date','date'],['cost','amount'],['odo','odometer'],['workshop','workshop'],['note','notes']],exp:[['type','ex_type'],['amount','amount'],['date','date'],['pay','fuel_pay'],['liters','liters_n'],['station','station'],['desc','desc']],fixed:[['cat','category'],['recur','fx_recur'],['month','month'],['until','fx_until_l'],['amount','amount'],['truckId','applies_to'],['note','notes']]}[a.kind]||[];
-  const fmt=(k,v)=>v===undefined||v===null||v===''?'—':k==='method'||k==='terms'||k==='cat'||((a.kind==='exp'||a.kind==='maint')&&k==='type')?t(v):a.kind==='maint'&&k==='part'?t(v==='trailer'?'trailer_part':'head'):k==='cost'?moneyT(v):a.kind==='exp'&&k==='pay'?t('fuel_pay_'+v):k==='truckId'?(v?plateOf(v):t('general')):k==='amount'||k==='limit'?moneyT(v):k==='date'?fdate(v):k==='month'||k==='until'?fmonth(v):k==='recur'?t(v==='monthly'?'fx_r_monthly':'fx_r_once'):String(v);
+function apprDiff(a){const fl={pay:[['amount','amount'],['date','date'],['method','method'],['ref','ref'],['bank','bank']],client:[['name','name'],['cr','cr'],['vatNo','vat_no'],['contact','contact'],['phone','phone'],['address','address'],['terms','terms'],['days','credit_days'],['limit','credit_limit']],fuel:[['amount','amount'],['date','date'],['ref','ref'],['note','notes']],maint:[['part','maint_part'],['type','ex_type'],['date','date'],['cost','amount'],['odo','odometer'],['workshop','workshop'],['note','notes']],exp:[['type','ex_type'],['amount','amount'],['date','date'],['pay','fuel_pay'],['liters','liters_n'],['station','station'],['desc','desc']],fixed:[['cat','category'],['recur','fx_recur'],['month','month'],['until','fx_until_l'],['amount','amount'],['truckId','applies_to'],['driverId','driver'],['note','notes']]}[a.kind]||[];
+  const fmt=(k,v)=>v===undefined||v===null||v===''?'—':k==='cat'&&a.kind==='fixed'?catName(v):k==='driverId'?(v?driverName(v):'—'):k==='method'||k==='terms'||k==='cat'||((a.kind==='exp'||a.kind==='maint')&&k==='type')?t(v):a.kind==='maint'&&k==='part'?t(v==='trailer'?'trailer_part':'head'):k==='cost'?moneyT(v):a.kind==='exp'&&k==='pay'?t('fuel_pay_'+v):k==='truckId'?(v?plateOf(v):t('general')):k==='amount'||k==='limit'?moneyT(v):k==='date'?fdate(v):k==='month'||k==='until'?fmonth(v):k==='recur'?t(v==='monthly'?'fx_r_monthly':v==='annual'?'fx_r_annual':'fx_r_once'):String(v);
   return fl.map(([k,l])=>{const b=a.before?a.before[k]:undefined,n=a.after?a.after[k]:undefined;
     if(a.op==='edit'){const nv=n===undefined?b:n;if(String(b??'')===String(nv??'')){if(b===undefined||b===null||b==='')return'';return`<div class="spread small"><span class="muted">${esc(t(l))}</span><span>${esc(fmt(k,b))}</span></div>`}
       return`<div class="spread small" style="background:var(--amber-soft);border-radius:8px;padding:6px 8px;margin:0 -8px"><span><b>${esc(t(l))}</b> <span class="pill warn" style="font-size:10px;padding:1px 6px">${esc(t('appr_chg'))}</span></span><span><s class="muted">${esc(fmt(k,b))}</s> ← <b>${esc(fmt(k,nv))}</b></span></div>`}
@@ -1183,7 +1231,23 @@ const isLive=p=>p.status!=='cancelled';
 function payState(p){if(p.status==='cancelled')return null;if(p.status!=='delivered'){const pd=tripPaid(p);if(pd<=0)return null;return pd<tripTotal(p)-.01?'pay_partial':'pay_paid'}if(p.confirmed)return 'pay_confirmed';const pd=tripPaid(p);if(pd<=0)return 'pay_unpaid';if(pd<tripTotal(p)-.01)return 'pay_partial';return 'pay_paid'}
 const truckDrivers=id=>S.drivers.filter(d=>d.truckId===id&&d.status!=='ds_left');
 const activeTrucks=()=>DS.trucks.filter(x=>x.status!=='ts_stopped');
-function truckAutoFixed(trk){return r2((+trk.insAnnual||0)/12+(trk.own==='own_loan'?(+trk.installment||0):0)+sum(truckDrivers(trk.id),d=>(+d.salary||0)+(+d.allow||0)))}
+// driver ↔ truck history: a driver's pay counts on the truck he had in that month (no history = his current truck)
+function drvTruckAt(d,m){const L=d.truckLog;if(!L||!L.length||!m)return d.truckId||'';let r=L[0].from||'';for(const e of L)if(e.m<=m)r=e.to||'';return r}
+function trackDriverTrucks(){for(const d of S.drivers||[]){const cur=d.truckId||'';if(d._lt===undefined){d._lt=cur;continue}if(d._lt!==cur){(d.truckLog=d.truckLog||[]).push({m:curMonth(),from:d._lt,to:cur});d._lt=cur}}}
+const truckDriversAt=(id,m)=>S.drivers.filter(d=>d.status!=='ds_left'&&drvTruckAt(d,m)===id);
+function truckAutoFixed(trk,m){return r2((+trk.insAnnual||0)/12+(trk.own==='own_loan'?(+trk.installment||0):0)+sum(m?truckDriversAt(trk.id,m):truckDrivers(trk.id),d=>(+d.salary||0)+(+d.allow||0)))}
+// management & operating costs
+const ADMIN_CATS=['fc_salaries','fc_workcard','fc_iqama','fc_saudization','fc_gosi','fc_admincar','fc_rent','fc_telecom','fc_other'];
+const TRUCK_CATS=['fc_service','fc_tyres','fc_renewal','fc_insurance','fc_other'];
+const DRV_CATS=['dc_iqama','dc_workcard','dc_medical','dc_housing','dc_tickets','dc_other'];
+const costCats=sc=>(S.fixed||[]).filter(f=>f.kind==='cat'&&(!sc||f.scope===sc));
+const catName=c=>{const x=(S.fixed||[]).find(f=>f.kind==='cat'&&f.id===c);return x?x.name:t(c)};
+const fxScope=f=>f.driverId?'driver':f.truckId?'truck':'admin';
+const fxMonthly=f=>f.recur==='annual'?r2((+f.amount||0)/12):(+f.amount||0);
+const monthAdd=(m,k)=>prevMonth(m,-k);
+const assetsAll=()=>(S.fixed||[]).filter(f=>f.kind==='asset');
+function deprM(a,m){const p=+a.buyPrice||0,l=+a.lifeYears||0;if(!p||!l||!a.buyMonth||m<a.buyMonth)return 0;if(m>=monthAdd(a.buyMonth,Math.round(l*12)))return 0;return r2(Math.max(0,p-(+a.salvage||0))/(l*12))}
+const idleDrivers=m=>(S.drivers||[]).filter(d=>d.status!=='ds_left'&&!drvTruckAt(d,m));
 // fixed costs are charged as the full monthly amount (owner's choice)
 const monthFactor=m=>1;
 // ---- fuel card account: top-ups add to one shared balance, diesel paid by card is taken from it
@@ -1192,13 +1256,22 @@ const fuelTops=()=>(S.fuel||[]).filter(f=>f.kind==='topup');
 const fuelBal=()=>r2(sum(fuelTops(),f=>+f.amount||0)-sum(fuelFills(),f=>f.amount));
 const fuelOn=()=>(S.fuel||[]).length>0||DS.trucks.some(x=>x.fuelCard==='yes');
 // a fixed cost is either for one month, or repeats every month from its start month (until an optional end month)
-const fixedIn=m=>(S.fixed||[]).filter(f=>f.recur==='monthly'?(f.month<=m&&(!f.until||m<=f.until)):f.month===m);
+const fixedIn=m=>(S.fixed||[]).filter(f=>!f.kind&&(f.recur==='monthly'||f.recur==='annual'?(f.month<=m&&(!f.until||m<=f.until)):f.month===m));
 function periodCtl(m){return`<div class="row noprint" style="gap:8px;flex-wrap:wrap;align-items:center"><input type="month" class="search" style="max-width:200px" value="${isR(m)?'':m}" data-ch="month" aria-label="${esc(t('month'))}"><button class="btn ${isR(m)?'':'ghost '}sm" data-act="period" data-type="month">📅 ${esc(isR(m)?fmonth(m):t('pick_range'))}</button></div>`}
 function rangeMonths(m){const [f,t2]=m.split('~'),out=[];let y=+f.slice(0,4),mo=+f.slice(5,7);while(true){const mm=`${y}-${String(mo).padStart(2,'0')}`;if(mm>t2.slice(0,7))break;
   const dim=new Date(Date.UTC(y,mo,0)).getUTCDate(),s=mm===f.slice(0,7)?+f.slice(8,10):1,e=mm===t2.slice(0,7)?+t2.slice(8,10):dim;out.push([mm,Math.max(0,e-s+1)/dim]);mo++;if(mo>12){mo=1;y++}}return out}
+function truckOwn(id,m){const trk=byId('trucks',id);if(!trk)return 0;const L=fixedIn(m);
+  return r2((!trk.since||m>=trk.since?truckAutoFixed(trk,m):0)+sum(L.filter(f=>f.truckId===id&&!f.driverId),fxMonthly)+sum(L.filter(f=>f.driverId&&drvTruckAt(byId('drivers',f.driverId)||{},m)===id),fxMonthly)+deprM(trk,m))}
+function adminCost(m){return r2(sum(fixedIn(m).filter(f=>!f.truckId&&!f.driverId),fxMonthly))}
+function assetsDepr(m){return r2(sum(assetsAll(),a=>deprM(a,m)))}
+function idleCost(m){return r2(sum(idleDrivers(m),d=>(+d.salary||0)+(+d.allow||0))+sum(fixedIn(m).filter(f=>f.driverId&&!drvTruckAt(byId('drivers',f.driverId)||{},m)),fxMonthly))}
+const sharedCost=m=>r2(adminCost(m)+assetsDepr(m)+idleCost(m));
+const fxTrucks=m=>DS.trucks.filter(x=>x.status!=='ts_stopped'||fixedIn(m).some(f=>f.truckId===x.id));
 function truckFixed(id,m){if(isR(m))return r2(sum(rangeMonths(m),([mm,c])=>truckFixed(id,mm)*c));const trk=byId('trucks',id);if(!trk)return 0;const n=Math.max(1,S.trucks.filter(x=>x.status!=='ts_stopped').length);
-  return r2(monthFactor(m)*((!trk.since||m>=trk.since?truckAutoFixed(trk):0)+sum(fixedIn(m).filter(f=>f.truckId===id),f=>f.amount)+sum(fixedIn(m).filter(f=>!f.truckId),f=>f.amount)/n))}
-function monthFixed(m){if(isR(m))return r2(sum(rangeMonths(m),([mm,c])=>monthFixed(mm)*c));return r2(sum(DS.trucks.filter(x=>x.status!=='ts_stopped'||fixedIn(m).some(f=>f.truckId===x.id)),x=>truckFixed(x.id,m)))}
+  return r2(monthFactor(m)*(truckOwn(id,m)+sharedCost(m)/n))}
+function monthFixed(m){if(isR(m))return r2(sum(rangeMonths(m),([mm,c])=>monthFixed(mm)*c));return r2(monthFactor(m)*(sum(fxTrucks(m),x=>truckOwn(x.id,m))+sharedCost(m)))}
+function fixedBreak(m){if(isR(m)){const o={trucks:0,admin:0,idle:0,depr:0};for(const [mm,c] of rangeMonths(m)){const b=fixedBreak(mm);for(const k in o)o[k]+=b[k]*c}for(const k in o)o[k]=r2(o[k]);return o}
+  const td=sum(fxTrucks(m),x=>deprM(x,m));return{trucks:r2(sum(fxTrucks(m),x=>truckOwn(x.id,m))-td),admin:adminCost(m),idle:idleCost(m),depr:r2(td+assetsDepr(m))}}
 const MT_TYPES=['mt_service','mt_tyres','mt_brakes','mt_engine','mt_gear','mt_electric','mt_body','mt_other'];
 const maintIn=(m,id)=>(S.maint||[]).filter(x=>inP(x.date,m)&&(id?x.truckId===id:DS.trucks.some(k=>k.id===x.truckId)));
 const truckMaint=(id,m)=>r2(sum(maintIn(m,id),x=>+x.cost||0));
@@ -1388,7 +1461,8 @@ function truckForm(x){if(!guard('fleet'))return;const isNew=!x;
     {k:'doc_inspection',l:t('inspection')+' · '+t('expiry'),type:'date'},{k:'doc_opcard',l:t('opcard')+' · '+t('expiry'),type:'date'},
     {k:'fuelCard',l:t('fuel_card_q'),type:'select',opts:[['no',t('fuel_card_no')],['yes',t('fuel_card_yes')]],empty:false},{k:'since',l:t('cost_since'),type:'month',hint:t('cost_since_hint')},{k:'insAnnual',l:t('ins_annual'),type:'number',min:0},{k:'own',l:t('ownership'),type:'select',opts:keyOpts(['own_cash','own_loan']),empty:false},
     {k:'installment',l:t('installment'),type:'number',min:0,show:f=>f.own==='own_loan'},
-    {k:'serviceEvery',l:t('service_every'),type:'number',min:0},{k:'lastService',l:t('last_service'),type:'number',min:0}],
+    {k:'serviceEvery',l:t('service_every'),type:'number',min:0},{k:'lastService',l:t('last_service'),type:'number',min:0},
+    {k:'buyPrice',l:t('dp_price'),type:'number',min:0,hint:t('dp_hint')},{k:'buyMonth',l:t('dp_month'),type:'month',show:f=>+f.buyPrice>0},{k:'lifeYears',l:t('dp_life'),type:'number',min:0,show:f=>+f.buyPrice>0},{k:'salvage',l:t('dp_salvage'),type:'number',min:0,show:f=>+f.buyPrice>0}],
    onDel:()=>{if(S.trips.some(p=>p.truckId===x.id))return t('not_allowed');S.trucks=S.trucks.filter(y=>y.id!==x.id);ui.stack=[]},
    onSave:v=>{const docs={};for(const k of['istimara','insurance','inspection','opcard']){docs[k]=v['doc_'+k]||'';delete v['doc_'+k]}
      if(isNew){const n={id:uid('t'),dept:defDept(),...v,docs};if(n.lastService==='')n.lastService=n.odo;S.trucks.push(n);log(`+ ${t('truck')} ${n.plate}`)}else{Object.assign(x,v,{docs});log(`${t('edit')} ${t('truck')} ${x.plate}`)}}})}
@@ -1435,18 +1509,33 @@ function routeForm(x){if(!guard('routes'))return;
    onDel:()=>{S.routes=S.routes.filter(y=>y.id!==x.id)},
    onSave:v=>{if(x)Object.assign(x,v);else S.routes.push({id:uid('r'),dept:defDept(),...v})}})}
 
-function fixedForm(x){if(!guard('fixed'))return;
-  const vm=isR(ui.month)?ui.month.split('~')[1].slice(0,7):ui.month,stopHere=x&&x.recur==='monthly'&&vm>x.month;
-  openForm({title:x?t(x.cat):t('new_fixed'),values:x?{recur:'once',...x}:{month:isR(ui.month)?ui.month.split('~')[1].slice(0,7):ui.month,cat:'fc_salaries',truckId:'',recur:'monthly'},del:!!x,delLabel:stopHere?t('fx_stop'):undefined,
-   fields:[{k:'cat',l:t('category'),type:'select',opts:keyOpts(['fc_salaries','fc_rent','fc_telecom','fc_service','fc_tyres','fc_renewal','fc_other']),empty:false,full:true},
-    {k:'recur',l:t('fx_recur'),type:'select',opts:[['monthly',t('fx_r_monthly')],['once',t('fx_r_once')]],empty:false,full:true},
-    {k:'month',l:t('month'),type:'month',req:true,hint:t('fx_month_hint')},{k:'amount',l:t('amount')+' ('+t('sar')+')',type:'number',req:true,min:0},
-    {k:'until',l:t('fx_until_l'),type:'month',show:f=>f.recur==='monthly',hint:t('fx_until_hint')},
-    {k:'truckId',l:t('applies_to'),type:'select',opts:[['',t('general')],...opt(DS.trucks,x=>x.plate)],empty:false,full:true},{k:'note',l:t('notes'),full:true}],
-   onDel:()=>{if(stopHere){const after={...x,until:prevMonth(vm,1)};if(needsAppr()){submitAppr({kind:'fixed',op:'edit',fixedId:x.id,before:{...x},after,label:t(x.cat)});return}x.until=after.until;log(`${t('fixed_costs')} ${t(x.cat)}: ${t('fx_until',{m:fmonth(x.until)})}`);return}
-     if(needsAppr()){submitAppr({kind:'fixed',op:'del',fixedId:x.id,before:{...x},label:t(x.cat)});return}S.fixed=S.fixed.filter(y=>y.id!==x.id)},
-   onSave:v=>{if(needsAppr()){if(x)submitAppr({kind:'fixed',op:'edit',fixedId:x.id,before:{...x},after:{...v},label:t(v.cat)});else submitAppr({kind:'fixed',op:'add',after:{id:uid('f'),...v},label:t(v.cat)});return}
-     if(x)Object.assign(x,v);else S.fixed.push({id:uid('f'),...v});log(`${t('fixed_costs')} ${t(v.cat)} ${moneyT(v.amount)}`)}})}
+function fixedForm(x,scope){if(!guard('fixed'))return;scope=x?fxScope(x):(scope||'admin');
+  const vm=isR(ui.month)?ui.month.split('~')[1].slice(0,7):ui.month,stopHere=x&&(x.recur==='monthly'||x.recur==='annual')&&vm>x.month;
+  const base=scope==='driver'?DRV_CATS:scope==='truck'?TRUCK_CATS:ADMIN_CATS,cats=[...keyOpts(base),...costCats(scope).map(c=>[c.id,c.name])];
+  if(x&&x.cat&&!cats.some(c=>c[0]===x.cat))cats.push([x.cat,catName(x.cat)]);
+  const ttl=t(scope==='driver'?'new_drvcost':scope==='truck'?'new_trkcost':'new_admcost');
+  openForm({title:x?catName(x.cat):ttl,values:x?{recur:'once',...x}:{month:vm,cat:base[0],truckId:'',driverId:'',recur:'monthly'},del:!!x,delLabel:stopHere?t('fx_stop'):undefined,
+   fields:[{k:'cat',l:t('category'),type:'select',opts:cats,empty:false,full:true},
+    ...(scope==='truck'?[{k:'truckId',l:t('truck'),type:'select',opts:opt(DS.trucks,y=>y.plate),req:true,full:true}]:[]),
+    ...(scope==='driver'?[{k:'driverId',l:t('driver'),type:'select',opts:opt((S.drivers||[]).filter(d=>d.status!=='ds_left'||(x&&x.driverId===d.id)),y=>y.name+(y.truckId?' · '+plateOf(y.truckId):' · '+t('no_truck'))),req:true,full:true}]:[]),
+    {k:'recur',l:t('fx_recur'),type:'select',opts:[['monthly',t('fx_r_monthly')],['annual',t('fx_r_annual')],['once',t('fx_r_once')]],empty:false,full:true},
+    {k:'month',l:t('month'),type:'month',req:true,hint:t('fx_month_hint')},{k:'amount',l:t('amount')+' ('+t('sar')+')',type:'number',req:true,min:0,hint:t('fx_amount_hint')},
+    {k:'until',l:t('fx_until_l'),type:'month',show:f=>f.recur!=='once',hint:t('fx_until_hint')},{k:'note',l:t('notes'),full:true}],
+   onDel:()=>{if(stopHere){const after={...x,until:prevMonth(vm,1)};if(needsAppr()){submitAppr({kind:'fixed',op:'edit',fixedId:x.id,before:{...x},after,label:catName(x.cat)});return}x.until=after.until;log(`${t('fixed_costs')} ${catName(x.cat)}: ${t('fx_until',{m:fmonth(x.until)})}`);return}
+     if(needsAppr()){submitAppr({kind:'fixed',op:'del',fixedId:x.id,before:{...x},label:catName(x.cat)});return}S.fixed=S.fixed.filter(y=>y.id!==x.id)},
+   onSave:v=>{if(scope!=='truck')v.truckId='';if(scope!=='driver')v.driverId='';
+     if(needsAppr()){if(x)submitAppr({kind:'fixed',op:'edit',fixedId:x.id,before:{...x},after:{...v},label:catName(v.cat)});else submitAppr({kind:'fixed',op:'add',after:{id:uid('f'),...v},label:catName(v.cat)});return}
+     if(x)Object.assign(x,v);else S.fixed.push({id:uid('f'),...v});log(`${t('fixed_costs')} ${catName(v.cat)} ${moneyT(v.amount)}`)}})}
+function assetForm(x){if(!isMgr())return toast(t('not_allowed'),'bad');
+  openForm({title:x?x.name:t('new_asset'),values:x?{...x}:{buyMonth:curMonth(),lifeYears:5},del:!!x,
+   fields:[{k:'name',l:t('asset_name'),req:true,full:true,hint:t('asset_hint')},{k:'buyPrice',l:t('dp_price'),type:'number',req:true,min:0},{k:'buyMonth',l:t('dp_month'),type:'month',req:true},
+    {k:'lifeYears',l:t('dp_life'),type:'number',req:true,min:0},{k:'salvage',l:t('dp_salvage'),type:'number',min:0},{k:'note',l:t('notes'),full:true}],
+   onDel:()=>{S.fixed=S.fixed.filter(y=>y.id!==x.id);log(`${t('dp_title')}: ${t('delete')} ${x.name}`)},
+   onSave:v=>{if(x)Object.assign(x,v);else S.fixed.push({id:uid('f'),kind:'asset',...v});log(`${t('dp_title')}: ${v.name} ${moneyT(v.buyPrice)}`)}})}
+function catForm(sc){if(!isMgr())return toast(t('not_allowed'),'bad');
+  openForm({title:t('new_cat'),values:{scope:sc||'admin'},
+   fields:[{k:'scope',l:t('cat_scope'),type:'select',opts:[['admin',t('sec_admin')],['driver',t('sec_idle')],['truck',t('sec_trucks')]],empty:false,full:true},{k:'name',l:t('cat_name'),req:true,full:true}],
+   onSave:v=>{S.fixed.push({id:uid('fc'),kind:'cat',scope:v.scope,name:v.name.trim()});log(`${t('new_cat')}: ${v.name}`)}})}
 
 function custodyForm(d){if(!can('pay')&&!can('fleet'))return toast(t('not_allowed'),'bad');
   openForm({title:t('custody')+' · '+d.name,values:{type:'advance',date:today()},
@@ -1791,18 +1880,31 @@ V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn
   <div class="row noprint"><button class="btn" data-act="print">${IC.printer}${esc(t('export_pdf'))}</button><button class="btn sec" data-act="csv-truck">${IC.save}${esc(t('export_csv'))}</button></div>
   <button class="btn ghost noprint" data-act="truck-share">${esc(t('share'))} (WhatsApp)</button></main>`};
 
-V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','fixed_costs',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
+V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','opcosts',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797776383</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797875651</p></main>`};
 
-V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m);
-  const autoRows=DS.trucks.filter(x=>x.status!=='ts_stopped').map(x=>`<tr><td>${esc(x.plate)}</td><td class="num">${nf((+x.insAnnual||0)/12)}</td><td class="num">${nf(x.own==='own_loan'?x.installment:0)}</td><td class="num">${nf(sum(truckDrivers(x.id),d=>(+d.salary||0)+(+d.allow||0)))}</td><td class="num"><b>${nf(truckFixed(x.id,m))}</b></td><td class="num">${int(tripsIn(m,p=>p.truckId===x.id).length)}</td></tr>`).join('');
+V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m),B=fixedBreak(m),mg=isMgr();
   const pf=apprPending().filter(a=>a.kind==='fixed').length;
-  return bar(t('fixed_costs'),fmonth(m))+`<main class="stack">${pf&&(isMgr()||needsAppr())?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">⏳ ${esc(t('appr_fixed_n',{n:pf}))}</button>`:''}<input type="month" class="search" style="max-width:200px" value="${m}" data-ch="month" aria-label="${esc(t('month'))}">
-  <div class="kpis"><div class="kpi hero"><div class="l">${esc(t('fixed_costs'))} · ${esc(fmonth(m))}</div><div class="v">${money(monthFixed(m))}</div></div></div>
-  ${sec(t('manual_fixed'),list.length?`<div class="list">${list.map(f=>`<button class="item" data-act="fixed-edit" data-id="${f.id}"><span class="ic">${IC.coin}</span><span class="t"><b>${esc(t(f.cat))}</b><span>${f.recur==='monthly'?`<span class="pill info">🔁 ${esc(t('fx_monthly'))}${f.until?' · '+esc(t('fx_until',{m:fmonth(f.until)})):''}</span> `:''}${f.truckId?esc(plateOf(f.truckId)):esc(t('general'))}${f.note?' · '+esc(f.note):''}</span></span><b>${money(f.amount)}</b></button>`).join('')}</div>`:emptyBox(),`<button class="btn sec sm" data-act="fixed-new">${IC.plus}${esc(t('add'))}</button>`)}
-  ${sec(t('auto_fixed'),`<p class="muted small" style="margin:0">${esc(t('auto_fixed_note'))}</p><div class="tablewrap"><table><thead><tr><th>${esc(t('truck'))}</th><th>${esc(t('insurance'))}</th><th>${esc(t('installment'))}</th><th>${esc(t('salary'))}</th><th>${esc(t('total'))}</th><th>${esc(t('trips_count'))}</th></tr></thead><tbody>${autoRows}</tbody></table></div><p class="muted xs" style="margin:0">${esc(t('alloc_note'))}</p>`)}</main>`};
+  const fxItem=f=>`<button class="item" data-act="fixed-edit" data-id="${f.id}"><span class="ic">${IC.coin}</span><span class="t"><b>${esc(catName(f.cat))}</b><span>${f.recur==='monthly'?`<span class="pill info">🔁 ${esc(t('fx_monthly'))}${f.until?' · '+esc(t('fx_until',{m:fmonth(f.until)})):''}</span> `:f.recur==='annual'?`<span class="pill info">📅 ${esc(t('fx_annual_tag',{a:nf(f.amount)}))}${f.until?' · '+esc(t('fx_until',{m:fmonth(f.until)})):''}</span> `:''}${f.truckId?esc(plateOf(f.truckId)):''}${f.driverId?esc(driverName(f.driverId))+(drvTruckAt(byId('drivers',f.driverId)||{},m)?' · '+esc(t('on_truck',{p:plateOf(drvTruckAt(byId('drivers',f.driverId),m))})):''):''}${f.note?' · '+esc(f.note):''}</span></span><b>${money(fxMonthly(f))}</b></button>`;
+  const adm=list.filter(f=>!f.truckId&&!f.driverId),trk=list.filter(f=>f.truckId&&!f.driverId),drv=list.filter(f=>f.driverId);
+  const idle=idleDrivers(m),A=assetsAll();
+  const addBtn=(sc,l)=>`<button class="btn sec sm" data-act="fixed-new" data-sc="${sc}">${IC.plus}${esc(t(l))}</button>`;
+  const autoRows=DS.trucks.filter(x=>x.status!=='ts_stopped').map(x=>`<tr><td>${esc(x.plate)}</td><td class="num">${nf((+x.insAnnual||0)/12)}</td><td class="num">${nf(x.own==='own_loan'?x.installment:0)}</td><td class="num">${nf(sum(truckDriversAt(x.id,m),d=>(+d.salary||0)+(+d.allow||0)))}</td><td class="num">${nf(deprM(x,m))}</td><td class="num"><b>${nf(truckFixed(x.id,m))}</b></td><td class="num">${int(tripsIn(m,p=>p.truckId===x.id).length)}</td></tr>`).join('');
+  const cc=costCats();
+  return bar(t('opcosts'),fmonth(m))+`<main class="stack">${pf&&(mg||needsAppr())?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">⏳ ${esc(t('appr_fixed_n',{n:pf}))}</button>`:''}<input type="month" class="search" style="max-width:200px" value="${m}" data-ch="month" aria-label="${esc(t('month'))}">
+  <div class="kpis"><div class="kpi hero"><div class="l">${esc(t('opcosts'))} · ${esc(fmonth(m))}</div><div class="v">${money(monthFixed(m))}</div></div>
+   <div class="kpi"><div class="l">${esc(t('sec_trucks'))}</div><div class="v">${money(B.trucks)}</div></div><div class="kpi"><div class="l">${esc(t('sec_admin'))}</div><div class="v">${money(B.admin)}</div></div>
+   <div class="kpi"><div class="l">${esc(t('sec_idle'))}</div><div class="v">${money(B.idle)}</div></div><div class="kpi"><div class="l">${esc(t('dp_title'))}</div><div class="v">${money(B.depr)}</div></div></div>
+  ${sec('🏢 '+t('sec_admin'),`<p class="muted xs" style="margin:0">${esc(t('sec_admin_note'))}</p>${adm.length?`<div class="list">${adm.map(fxItem).join('')}</div>`:emptyBox()}`,addBtn('admin','new_admcost'))}
+  ${sec('👷 '+t('sec_idle'),`<p class="muted xs" style="margin:0">${esc(t('sec_idle_note'))}</p>${idle.length?`<div class="list">${idle.map(d=>`<button class="item" data-act="open" data-type="driver" data-id="${d.id}"><span class="ic">${IC.person}</span><span class="t"><b>${esc(d.name)}</b><span>${esc(t('salary'))} + ${esc(t('allowances'))} · ${esc(t('no_truck'))}</span></span><b>${money((+d.salary||0)+(+d.allow||0))}</b></button>`).join('')}</div>`:`<p class="muted small" style="margin:0">${esc(t('no_idle'))}</p>`}
+    ${drv.length?`<div class="muted xs" style="margin-top:6px">${esc(t('drv_extra'))}</div><div class="list">${drv.map(fxItem).join('')}</div>`:''}`,addBtn('driver','new_drvcost'))}
+  ${sec('🚚 '+t('sec_trucks'),`${trk.length?`<div class="list">${trk.map(fxItem).join('')}</div>`:emptyBox()}`,addBtn('truck','new_trkcost'))}
+  ${sec('📉 '+t('dp_title'),`<p class="muted xs" style="margin:0">${esc(t('dp_note'))}</p>${A.length||DS.trucks.some(x=>+x.buyPrice)?`<div class="list">${DS.trucks.filter(x=>+x.buyPrice).map(x=>`<button class="item" data-act="open" data-type="truck" data-id="${x.id}"><span class="ic">${IC.truck}</span><span class="t"><b>${esc(x.plate)}</b><span>${money(x.buyPrice)} · ${esc(t('dp_life_n',{n:x.lifeYears||'—'}))}${x.buyMonth?' · '+esc(fmonth(x.buyMonth)):''}</span></span><b>${money(deprM(x,m))}</b></button>`).join('')}
+    ${A.map(a=>`<button class="item" data-act="asset-edit" data-id="${a.id}"><span class="ic">${IC.coin}</span><span class="t"><b>${esc(a.name)}</b><span>${money(a.buyPrice)} · ${esc(t('dp_life_n',{n:a.lifeYears||'—'}))}${a.buyMonth?' · '+esc(fmonth(a.buyMonth)):''}</span></span><b>${money(deprM(a,m))}</b></button>`).join('')}</div>`:emptyBox()}`,mg?`<button class="btn sec sm" data-act="asset-new">${IC.plus}${esc(t('new_asset'))}</button>`:'')}
+  ${mg?sec('🏷️ '+t('my_cats'),cc.length?`<div class="list">${cc.map(c=>`<div class="item"><span class="t"><b>${esc(c.name)}</b><span>${esc(t(c.scope==='driver'?'sec_idle':c.scope==='truck'?'sec_trucks':'sec_admin'))}</span></span><button class="btn ghost sm" style="color:var(--bad)" data-act="cat-del" data-id="${c.id}">${esc(t('delete'))}</button></div>`).join('')}</div>`:`<p class="muted small" style="margin:0">${esc(t('my_cats_none'))}</p>`,`<button class="btn sec sm" data-act="cat-new">${IC.plus}${esc(t('new_cat'))}</button>`):''}
+  ${sec(t('auto_fixed'),`<p class="muted small" style="margin:0">${esc(t('auto_fixed_note'))}</p><div class="tablewrap"><table><thead><tr><th>${esc(t('truck'))}</th><th>${esc(t('insurance'))}</th><th>${esc(t('installment'))}</th><th>${esc(t('salary'))}</th><th>${esc(t('dp_short'))}</th><th>${esc(t('total'))}</th><th>${esc(t('trips_count'))}</th></tr></thead><tbody>${autoRows}</tbody></table></div><p class="muted xs" style="margin:0">${esc(t('alloc_note2'))}</p>`)}</main>`};
 
 V.reports=()=>{const m=ui.month,st=monthStats(m),ps=tripsIn(m),rt=ui.repTab;
   const groups={truck:[DS.trucks,x=>x.plate,(x,p)=>p.truckId===x.id],driver:[DS.drivers,x=>x.name,(x,p)=>p.driverId===x.id],client:[DS.clients,x=>x.name,(x,p)=>p.clientId===x.id],route:[DS.routes,x=>x.from+' - '+x.to,(x,p)=>p.routeId===x.id]};
@@ -1815,7 +1917,7 @@ V.reports=()=>{const m=ui.month,st=monthStats(m),ps=tripsIn(m),rt=ui.repTab;
   rows.forEach(r=>r.avg=r.trips?r.net/r.trips:0);ui._repCols=cols;
   const cell=(r,k)=>k==='n'?esc(r.n):k==='trips'||k==='km'?int(r[k]):k==='l100'?(r.l100?nf(r.l100,1):'—'):`<span class="num ${k==='net'&&r.net<0?'negv':''}">${nf(r[k])}</span>`;
   return bar(t('reports'),fmonth(m))+`<main class="stack"><div class="row noprint">${periodCtl(m)}<button class="btn ghost sm" data-act="print">${IC.printer}${esc(t('print'))}</button></div>
-  ${sec(t('rep_summary'),`<div class="card sum"><div class="spread"><span>${esc(t('trips_count'))}</span><b>${int(st.trips)}</b></div><div class="spread"><span>${esc(t('revenue'))}</span><span>${money(st.rev)}</span></div><div class="spread muted"><span>− ${esc(t('var_costs'))}</span><span>${money(st.vexp)}</span></div><div class="spread muted"><span>− ${esc(t('fixed_costs'))}</span><span>${money(st.fixed)}</span></div><div class="spread tot"><span>${esc(t('net_profit'))}</span><span class="${st.net<0?'negv':'pos'}">${money(st.net)}</span></div></div>`)}
+  ${sec(t('rep_summary'),`<div class="card sum"><div class="spread"><span>${esc(t('trips_count'))}</span><b>${int(st.trips)}</b></div><div class="spread"><span>${esc(t('revenue'))}</span><span>${money(st.rev)}</span></div><div class="spread muted"><span>− ${esc(t('var_costs'))}</span><span>${money(st.vexp)}</span></div>${(B=>`<div class="spread muted"><span>− ${esc(t('sec_trucks'))}</span><span>${money(B.trucks)}</span></div><div class="spread muted"><span>− ${esc(t('sec_admin'))}</span><span>${money(B.admin)}</span></div>${B.idle?`<div class="spread muted"><span>− ${esc(t('sec_idle'))}</span><span>${money(B.idle)}</span></div>`:''}${B.depr?`<div class="spread muted"><span>− ${esc(t('dp_title'))}</span><span>${money(B.depr)}</span></div>`:''}`)(fixedBreak(m))}<div class="spread tot"><span>${esc(t('net_profit'))}</span><span class="${st.net<0?'negv':'pos'}">${money(st.net)}</span></div></div>`)}
   <div class="seg noprint">${['truck','driver','client','route'].map(k=>`<button data-act="rep-tab" data-id="${k}" aria-pressed="${rt===k}">${esc(t('by_'+k))}</button>`).join('')}</div>
   ${rows.length?`<div class="tablewrap"><table><thead><tr>${cols.map(c=>`<th>${esc(c[1])}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${cell(r,c[0])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:emptyBox()}
   <button class="btn ghost noprint" data-act="csv-rep">${IC.save}${esc(t('export_csv'))}</button></main>`};
@@ -2003,7 +2105,7 @@ const ACT={
  'tyre-new':id=>tyreForm(null,id||(cur()&&cur().type==='truck'?cur().id:'')),'tyre-edit':id=>{if(!can('fleet'))return;tyreForm(byId('tyres',id))},
  'client-new':()=>clientForm(null),'client-edit':()=>clientForm(byId('clients',cur().id)),
  'route-new':()=>routeForm(null),'route-edit':id=>{if(!can('routes'))return;routeForm(byId('routes',id))},
- 'fixed-new':()=>fixedForm(null),'fixed-edit':id=>fixedForm(S.fixed.find(f=>f.id===id)),
+ 'fixed-new':(id,el)=>fixedForm(null,el&&el.dataset.sc),'asset-new':()=>assetForm(null),'asset-edit':id=>assetForm(S.fixed.find(f=>f.id===id)),'cat-new':(id,el)=>catForm(el&&el.dataset.sc),'cat-del':id=>{if(!isMgr())return;const c=S.fixed.find(f=>f.id===id);if(!c)return;if(S.fixed.some(f=>!f.kind&&f.cat===id))return toast(t('cat_used'),'bad');ui.confirm={msg:t('delete')+' · '+c.name,ok:t('delete'),kind:'bad',fn:()=>{S.fixed=S.fixed.filter(f=>f.id!==id)}};render()},'fixed-edit':id=>fixedForm(S.fixed.find(f=>f.id===id)),
  'user-new':()=>userForm(null),'user-edit':id=>userForm(byId('users',id)),
  'settings-edit':()=>settingsForm(),
  'sheet-close':()=>closeSheet(),'sheet-bg':(id,el,e)=>{if(e.target===el)closeSheet()},'sheet-ok':()=>sheetOK(),
