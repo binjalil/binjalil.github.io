@@ -575,6 +575,9 @@ cr_auto|تلقائي: تأمين وأقساط ورواتب سواقين الشا
 cr_cmp|مقارنة شهرية|Monthly comparison|||
 cr_idle_s|سواقين بدون شاحنة|Idle drivers|||
 cr_sec|القسم|Section|||
+nodept_t|{n} بند بدون قسم|{n} items without a department|||
+nodept_d|هذي سجلتها قبل فصل الأقسام. افتح كل بند واختر قسمه عشان ينحسب على قسمه بس. لين تحددها ما تنحسب إلا في «كل الأقسام»|Open each item and choose its department|||
+nodept_pick|حدد القسم|Pick department|||
 fx_stop|إيقاف من هذا الشهر|Stop from this month|||
 fx_recur|التكرار|Repeat|||
 fx_r_monthly|🔁 يتكرر كل شهر|🔁 Every month|||
@@ -1128,6 +1131,7 @@ function migrate(){let ch=false;const ids={u1:'1012345678',u2:'1023456789',u3:'2
   if(!S.maint){S.maint=[];ch=true}
   if(!S.approvals){S.approvals=[];ch=true}
   for(const d of S.drivers||[])if(d._lt===undefined){d._lt=d.truckId||'';ch=true}
+  for(const f of S.fixed||[])if(!f.dept&&f.kind!=='cat'){const o=f.truckId?(S.trucks||[]).find(x=>x.id===f.truckId):f.driverId?(S.drivers||[]).find(x=>x.id===f.driverId):null;if(o){f.dept=o.dept||((S.depts&&S.depts[0])||DEPTS0[0]).id;ch=true}}
   if(!S.fuel){S.fuel=[];ch=true}
   if(!S.depts||!S.depts.length){S.depts=DEPTS0.map(d=>({...d}));ch=true}
   for(const c of['trips','trucks','drivers','clients','routes'])for(const x of S[c])if(!x.dept){x.dept=S.depts[0].id;ch=true}
@@ -1250,9 +1254,10 @@ const catName=c=>{const x=(S.fixed||[]).find(f=>f.kind==='cat'&&f.id===c);return
 const fxScope=f=>f.driverId?'driver':f.truckId?'truck':'admin';
 const fxMonthly=f=>f.recur==='annual'?r2((+f.amount||0)/12):(+f.amount||0);
 const monthAdd=(m,k)=>prevMonth(m,-k);
-const assetsAll=()=>(S.fixed||[]).filter(f=>f.kind==='asset');
+const assetsAll=d=>{if(d===undefined)d=curD();return(S.fixed||[]).filter(f=>f.kind==='asset'&&fxInD(f,d))};
+const drvDept=x=>x.dept||depts()[0].id;
 function deprM(a,m){const p=+a.buyPrice||0,l=+a.lifeYears||0;if(!p||!l||!a.buyMonth||m<a.buyMonth)return 0;if(m>=monthAdd(a.buyMonth,Math.round(l*12)))return 0;return r2(Math.max(0,p-(+a.salvage||0))/(l*12))}
-const idleDrivers=m=>(S.drivers||[]).filter(d=>d.status!=='ds_left'&&!drvTruckAt(d,m));
+const idleDrivers=(m,dp)=>{if(dp===undefined)dp=curD();return(S.drivers||[]).filter(d=>d.status!=='ds_left'&&!drvTruckAt(d,m)&&(dp===null||drvDept(d)===dp))};
 // fixed costs are charged as the full monthly amount (owner's choice)
 const monthFactor=m=>1;
 // ---- fuel card account: top-ups add to one shared balance, diesel paid by card is taken from it
@@ -1261,19 +1266,23 @@ const fuelTops=()=>(S.fuel||[]).filter(f=>f.kind==='topup');
 const fuelBal=()=>r2(sum(fuelTops(),f=>+f.amount||0)-sum(fuelFills(),f=>f.amount));
 const fuelOn=()=>(S.fuel||[]).length>0||DS.trucks.some(x=>x.fuelCard==='yes');
 // a fixed cost is either for one month, or repeats every month from its start month (until an optional end month)
-const fixedIn=m=>(S.fixed||[]).filter(f=>!f.kind&&(f.recur==='monthly'||f.recur==='annual'?(f.month<=m&&(!f.until||m<=f.until)):f.month===m));
+// costs belong to one department; d===undefined → the department being viewed, null → every department
+const curD=()=>scope()==='all'?null:scope();
+const fxInD=(f,d)=>d===null||f.dept===d;
+const fixedAll=m=>(S.fixed||[]).filter(f=>!f.kind&&(f.recur==='monthly'||f.recur==='annual'?(f.month<=m&&(!f.until||m<=f.until)):f.month===m));
+const fixedIn=(m,d)=>{if(d===undefined)d=curD();return fixedAll(m).filter(f=>fxInD(f,d))};
 function periodCtl(m){return`<div class="row noprint" style="gap:8px;flex-wrap:wrap;align-items:center"><input type="month" class="search" style="max-width:200px" value="${isR(m)?'':m}" data-ch="month" aria-label="${esc(t('month'))}"><button class="btn ${isR(m)?'':'ghost '}sm" data-act="period" data-type="month">📅 ${esc(isR(m)?fmonth(m):t('pick_range'))}</button></div>`}
 function rangeMonths(m){const [f,t2]=m.split('~'),out=[];let y=+f.slice(0,4),mo=+f.slice(5,7);while(true){const mm=`${y}-${String(mo).padStart(2,'0')}`;if(mm>t2.slice(0,7))break;
   const dim=new Date(Date.UTC(y,mo,0)).getUTCDate(),s=mm===f.slice(0,7)?+f.slice(8,10):1,e=mm===t2.slice(0,7)?+t2.slice(8,10):dim;out.push([mm,Math.max(0,e-s+1)/dim]);mo++;if(mo>12){mo=1;y++}}return out}
-function truckOwn(id,m){const trk=byId('trucks',id);if(!trk)return 0;const L=fixedIn(m);
+function truckOwn(id,m){const trk=byId('trucks',id);if(!trk)return 0;const L=fixedIn(m,null);
   return r2((!trk.since||m>=trk.since?truckAutoFixed(trk,m):0)+sum(L.filter(f=>f.truckId===id&&!f.driverId),fxMonthly)+sum(L.filter(f=>f.driverId&&drvTruckAt(byId('drivers',f.driverId)||{},m)===id),fxMonthly)+deprM(trk,m))}
-function adminCost(m){return r2(sum(fixedIn(m).filter(f=>!f.truckId&&!f.driverId),fxMonthly))}
-function assetsDepr(m){return r2(sum(assetsAll(),a=>deprM(a,m)))}
-function idleCost(m){return r2(sum(idleDrivers(m),d=>(+d.salary||0)+(+d.allow||0))+sum(fixedIn(m).filter(f=>f.driverId&&!drvTruckAt(byId('drivers',f.driverId)||{},m)),fxMonthly))}
-const sharedCost=m=>r2(adminCost(m)+assetsDepr(m)+idleCost(m));
-const fxTrucks=m=>DS.trucks.filter(x=>x.status!=='ts_stopped'||fixedIn(m).some(f=>f.truckId===x.id));
-function truckFixed(id,m){if(isR(m))return r2(sum(rangeMonths(m),([mm,c])=>truckFixed(id,mm)*c));const trk=byId('trucks',id);if(!trk)return 0;const n=Math.max(1,S.trucks.filter(x=>x.status!=='ts_stopped').length);
-  return r2(monthFactor(m)*(truckOwn(id,m)+sharedCost(m)/n))}
+function adminCost(m,d){return r2(sum(fixedIn(m,d).filter(f=>!f.truckId&&!f.driverId),fxMonthly))}
+function assetsDepr(m,d){return r2(sum(assetsAll(d),a=>deprM(a,m)))}
+function idleCost(m,d){return r2(sum(idleDrivers(m,d),x=>(+x.salary||0)+(+x.allow||0))+sum(fixedIn(m,d).filter(f=>f.driverId&&!drvTruckAt(byId('drivers',f.driverId)||{},m)),fxMonthly))}
+const sharedCost=(m,d)=>r2(adminCost(m,d)+assetsDepr(m,d)+idleCost(m,d));
+const fxTrucks=m=>DS.trucks.filter(x=>x.status!=='ts_stopped'||fixedIn(m,null).some(f=>f.truckId===x.id));
+function truckFixed(id,m){if(isR(m))return r2(sum(rangeMonths(m),([mm,c])=>truckFixed(id,mm)*c));const trk=byId('trucks',id);if(!trk)return 0;const dp=drvDept(trk),n=Math.max(1,S.trucks.filter(x=>x.status!=='ts_stopped'&&drvDept(x)===dp).length);
+  return r2(monthFactor(m)*(truckOwn(id,m)+sharedCost(m,dp)/n))}
 function monthFixed(m){if(isR(m))return r2(sum(rangeMonths(m),([mm,c])=>monthFixed(mm)*c));return r2(monthFactor(m)*(sum(fxTrucks(m),x=>truckOwn(x.id,m))+sharedCost(m)))}
 function fixedBreak(m){if(isR(m)){const o={trucks:0,admin:0,idle:0,depr:0};for(const [mm,c] of rangeMonths(m)){const b=fixedBreak(mm);for(const k in o)o[k]+=b[k]*c}for(const k in o)o[k]=r2(o[k]);return o}
   const td=sum(fxTrucks(m),x=>deprM(x,m));return{trucks:r2(sum(fxTrucks(m),x=>truckOwn(x.id,m))-td),admin:adminCost(m),idle:idleCost(m),depr:r2(td+assetsDepr(m))}}
@@ -1519,8 +1528,9 @@ function fixedForm(x,scope){if(!guard('fixed'))return;scope=x?fxScope(x):(scope|
   const base=scope==='driver'?DRV_CATS:scope==='truck'?TRUCK_CATS:ADMIN_CATS,cats=[...keyOpts(base),...costCats(scope).map(c=>[c.id,c.name])];
   if(x&&x.cat&&!cats.some(c=>c[0]===x.cat))cats.push([x.cat,catName(x.cat)]);
   const ttl=t(scope==='driver'?'new_drvcost':scope==='truck'?'new_trkcost':'new_admcost');
-  openForm({title:x?catName(x.cat):ttl,values:x?{recur:'once',...x}:{month:vm,cat:base[0],truckId:'',driverId:'',recur:'monthly'},del:!!x,delLabel:stopHere?t('fx_stop'):undefined,
-   fields:[{k:'cat',l:t('category'),type:'select',opts:cats,empty:false,full:true},
+  const dF=scope==='admin'&&canAll()?[{k:'dept',l:t('dept'),type:'select',opts:depts().map(d=>[d.id,d.name]),req:true,full:true}]:[];
+  openForm({title:x?catName(x.cat):ttl,values:x?{recur:'once',...x,dept:x.dept||(x.truckId||x.driverId?'':defDept())}:{month:vm,cat:base[0],truckId:'',driverId:'',recur:'monthly',dept:defDept()},del:!!x,delLabel:stopHere?t('fx_stop'):undefined,
+   fields:[...dF,{k:'cat',l:t('category'),type:'select',opts:cats,empty:false,full:true},
     ...(scope==='truck'?[{k:'truckId',l:t('truck'),type:'select',opts:opt(DS.trucks,y=>y.plate),req:true,full:true}]:[]),
     ...(scope==='driver'?[{k:'driverId',l:t('driver'),type:'select',opts:opt((S.drivers||[]).filter(d=>d.status!=='ds_left'||(x&&x.driverId===d.id)),y=>y.name+(y.truckId?' · '+plateOf(y.truckId):' · '+t('no_truck'))),req:true,full:true}]:[]),
     {k:'recur',l:t('fx_recur'),type:'select',opts:[['monthly',t('fx_r_monthly')],['annual',t('fx_r_annual')],['once',t('fx_r_once')]],empty:false,full:true},
@@ -1529,14 +1539,15 @@ function fixedForm(x,scope){if(!guard('fixed'))return;scope=x?fxScope(x):(scope|
    onDel:()=>{if(stopHere){const after={...x,until:prevMonth(vm,1)};if(needsAppr()){submitAppr({kind:'fixed',op:'edit',fixedId:x.id,before:{...x},after,label:catName(x.cat)});return}x.until=after.until;log(`${t('fixed_costs')} ${catName(x.cat)}: ${t('fx_until',{m:fmonth(x.until)})}`);return}
      if(needsAppr()){submitAppr({kind:'fixed',op:'del',fixedId:x.id,before:{...x},label:catName(x.cat)});return}S.fixed=S.fixed.filter(y=>y.id!==x.id)},
    onSave:v=>{if(scope!=='truck')v.truckId='';if(scope!=='driver')v.driverId='';
+     if(scope==='truck'){const o=byId('trucks',v.truckId);v.dept=o?drvDept(o):defDept()}else if(scope==='driver'){const o=byId('drivers',v.driverId);v.dept=o?drvDept(o):defDept()}else if(!v.dept)v.dept=defDept();
      if(needsAppr()){if(x)submitAppr({kind:'fixed',op:'edit',fixedId:x.id,before:{...x},after:{...v},label:catName(v.cat)});else submitAppr({kind:'fixed',op:'add',after:{id:uid('f'),...v},label:catName(v.cat)});return}
      if(x)Object.assign(x,v);else S.fixed.push({id:uid('f'),...v});log(`${t('fixed_costs')} ${catName(v.cat)} ${moneyT(v.amount)}`)}})}
 function assetForm(x){if(!isMgr())return toast(t('not_allowed'),'bad');
-  openForm({title:x?x.name:t('new_asset'),values:x?{...x}:{buyMonth:curMonth(),lifeYears:5},del:!!x,
-   fields:[{k:'name',l:t('asset_name'),req:true,full:true,hint:t('asset_hint')},{k:'buyPrice',l:t('dp_price'),type:'number',req:true,min:0},{k:'buyMonth',l:t('dp_month'),type:'month',req:true},
+  openForm({title:x?x.name:t('new_asset'),values:x?{...x,dept:x.dept||defDept()}:{buyMonth:curMonth(),lifeYears:5,dept:defDept()},del:!!x,
+   fields:[...(canAll()?[{k:'dept',l:t('dept'),type:'select',opts:depts().map(d=>[d.id,d.name]),req:true,full:true}]:[]),{k:'name',l:t('asset_name'),req:true,full:true,hint:t('asset_hint')},{k:'buyPrice',l:t('dp_price'),type:'number',req:true,min:0},{k:'buyMonth',l:t('dp_month'),type:'month',req:true},
     {k:'lifeYears',l:t('dp_life'),type:'number',req:true,min:0},{k:'salvage',l:t('dp_salvage'),type:'number',min:0},{k:'note',l:t('notes'),full:true}],
    onDel:()=>{S.fixed=S.fixed.filter(y=>y.id!==x.id);log(`${t('dp_title')}: ${t('delete')} ${x.name}`)},
-   onSave:v=>{if(x)Object.assign(x,v);else S.fixed.push({id:uid('f'),kind:'asset',...v});log(`${t('dp_title')}: ${v.name} ${moneyT(v.buyPrice)}`)}})}
+   onSave:v=>{if(!v.dept)v.dept=defDept();if(x)Object.assign(x,v);else S.fixed.push({id:uid('f'),kind:'asset',...v});log(`${t('dp_title')}: ${v.name} ${moneyT(v.buyPrice)}`)}})}
 function catForm(sc){if(!isMgr())return toast(t('not_allowed'),'bad');
   openForm({title:t('new_cat'),values:{scope:sc||'admin'},
    fields:[{k:'scope',l:t('cat_scope'),type:'select',opts:[['admin',t('sec_admin')],['driver',t('sec_idle')],['truck',t('sec_trucks')]],empty:false,full:true},{k:'name',l:t('cat_name'),req:true,full:true}],
@@ -1888,7 +1899,7 @@ V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','opcosts',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797876328</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797876867</p></main>`};
 
 V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m),B=fixedBreak(m),mg=isMgr();
   const pf=apprPending().filter(a=>a.kind==='fixed').length;
@@ -1897,8 +1908,8 @@ V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m
   const idle=idleDrivers(m),A=assetsAll();
   const addBtn=(sc,l)=>`<button class="btn sec sm" data-act="fixed-new" data-sc="${sc}">${IC.plus}${esc(t(l))}</button>`;
   const autoRows=DS.trucks.filter(x=>x.status!=='ts_stopped').map(x=>`<tr><td>${esc(x.plate)}</td><td class="num">${nf((+x.insAnnual||0)/12)}</td><td class="num">${nf(x.own==='own_loan'?x.installment:0)}</td><td class="num">${nf(sum(truckDriversAt(x.id,m),d=>(+d.salary||0)+(+d.allow||0)))}</td><td class="num">${nf(deprM(x,m))}</td><td class="num"><b>${nf(truckFixed(x.id,m))}</b></td><td class="num">${int(tripsIn(m,p=>p.truckId===x.id).length)}</td></tr>`).join('');
-  const cc=costCats();
-  return bar(t('opcosts'),fmonth(m))+`<main class="stack">${pf&&(mg||needsAppr())?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">⏳ ${esc(t('appr_fixed_n',{n:pf}))}</button>`:''}<div class="row" style="gap:8px;flex-wrap:wrap"><input type="month" class="search" style="max-width:200px" value="${m}" data-ch="month" aria-label="${esc(t('month'))}"><button class="btn sec sm" data-act="push" data-type="costRep">📊 ${esc(t('cost_report'))}</button></div>
+  const cc=costCats(),noD=mg?(S.fixed||[]).filter(f=>f.kind!=='cat'&&!f.dept):[];
+  return bar(t('opcosts'),fmonth(m)+(scope()==='all'?'':' · '+deptName(scope())))+`<main class="stack">${noD.length?`<div class="note warn" style="margin:0"><b>⚠️ ${esc(t('nodept_t',{n:noD.length}))}</b><div class="small">${esc(t('nodept_d'))}</div></div><div class="list">${noD.map(f=>f.kind==='asset'?`<button class="item" data-act="asset-edit" data-id="${f.id}"><span class="ic">${IC.coin}</span><span class="t"><b>${esc(f.name)}</b><span>${esc(t('dp_title'))}</span></span><b>${esc(t('nodept_pick'))}</b></button>`:fxItem(f).replace('</b></button>',`</b><span class="pill warn" style="margin-inline-start:6px">${esc(t('nodept_pick'))}</span></button>`)).join('')}</div>`:''}${pf&&(mg||needsAppr())?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">⏳ ${esc(t('appr_fixed_n',{n:pf}))}</button>`:''}<div class="row" style="gap:8px;flex-wrap:wrap"><input type="month" class="search" style="max-width:200px" value="${m}" data-ch="month" aria-label="${esc(t('month'))}"><button class="btn sec sm" data-act="push" data-type="costRep">📊 ${esc(t('cost_report'))}</button></div>
   <div class="kpis"><div class="kpi hero"><div class="l">${esc(t('opcosts'))} · ${esc(fmonth(m))}</div><div class="v">${money(monthFixed(m))}</div></div>
    <div class="kpi"><div class="l">${esc(t('sec_trucks'))}</div><div class="v">${money(B.trucks)}</div></div><div class="kpi"><div class="l">${esc(t('sec_admin'))}</div><div class="v">${money(B.admin)}</div></div>
    <div class="kpi"><div class="l">${esc(t('sec_idle'))}</div><div class="v">${money(B.idle)}</div></div><div class="kpi"><div class="l">${esc(t('dp_title'))}</div><div class="v">${money(B.depr)}</div></div></div>
