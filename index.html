@@ -222,6 +222,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .lbv-p{right:8px}.lbv-f{left:8px}
 .lbv-c{position:absolute;top:calc(22px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);color:#fff;font-size:14px;background:rgba(0,0,0,.35);padding:3px 10px;border-radius:99px;z-index:2}
 .lbv-h{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:rgba(255,255,255,.7);font-size:12px;z-index:2;pointer-events:none}
+.lbv-d{position:absolute;bottom:calc(44px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:3}
 </style></head><body><div id="app"></div><div id="sheet"></div><div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <script>// Languages: code, native name, direction
 const LANGS=[['ar','العربية','rtl'],['en','English','ltr'],['ur','اردو','rtl'],['hi','हिन्दी','ltr'],['bn','বাংলা','ltr']];
@@ -594,6 +595,14 @@ fr_admin_assets|أصول الإدارة|Admin assets|||
 photos_n|الصور (تقدر تضيف أكثر من صورة)|Photos (you can add several)|||
 photo_missing|الصورة غير متوفرة على هذا الجهاز|Photo not available on this device|||
 photo_zoom_hint|اضغط على الصورة للتكبير · اسحب يمين ويسار للتنقل|Tap to zoom · swipe to move between photos|||
+ph_del|حذف الصورة|Delete photo|||
+ph_del_req|طلب حذف الصورة|Request photo deletion|||
+ph_del_q|حذف هذه الصورة؟ تنحذف نهائياً بعد ما تضغط حفظ.|Delete this photo? It is removed when you press Save.|||
+ph_del_req_q|طلب حذف هذه الصورة؟ ما تنحذف إلا بعد موافقة المدير.|Request deleting this photo? It is removed only after the manager approves.|||
+ph_del_save|اضغط «حفظ» عشان يتم الحذف|Press Save to complete the deletion|||
+ph_del_appr|اضغط «حفظ» عشان يروح الطلب للمدير|Press Save to send the request to the manager|||
+ph_appr_rm|حذف {n} صورة|Delete {n} photo(s)|||
+ph_appr_add|إضافة {n} صورة|Add {n} photo(s)|||
 cost_report|تقرير تكاليف الإدارة والتشغيل|Admin & operating costs report|||
 cr_auto|تلقائي: تأمين وأقساط ورواتب سواقين الشاحنات|Automatic: insurance, instalments, truck drivers' pay|||
 cr_cmp|مقارنة شهرية|Monthly comparison|||
@@ -1138,9 +1147,11 @@ function idbOpen(){return new Promise(res=>{try{const r=indexedDB.open('naql-pho
 function photoPut(id,data){return new Promise(res=>{if(!idb)return res(false);try{const tx=idb.transaction('p','readwrite');tx.objectStore('p').put(data,id);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false)}catch(e){res(false)}})}
 function photoGet(id){return new Promise(res=>{if(!idb)return res(null);try{const r=idb.transaction('p').objectStore('p').get(id);r.onsuccess=()=>res(r.result||null);r.onerror=()=>res(null)}catch(e){res(null)}})}
 const photoCache={};
+const phSaved=(k,id)=>!!(ui.phOrig&&(ui.phOrig[k]||[]).includes(id));
+const phCanDel=k=>{const f=ui.sheet&&(ui.sheet.fields||[]).find(x=>x.k===k);return isMgr()||(needsAppr()&&!!(f&&f.apprDel))};
 const phList=x=>{const a=Array.isArray(x.photos)?[...x.photos]:[];if(x.photo&&!a.includes(x.photo))a.unshift(x.photo);return a};
 // full-screen photo viewer: works over forms, swipe/arrows between photos, tap to zoom
-async function lbOpen(ids,i){ids=ids.filter(Boolean);if(!ids.length)return;i=Math.max(0,Math.min(i||0,ids.length-1));let z=false;
+async function lbOpen(ids,i,opt){opt=opt||{};ids=ids.filter(Boolean);if(!ids.length)return;i=Math.max(0,Math.min(i||0,ids.length-1));let z=false;
   const d=document.createElement('div');d.className='lbv';document.body.appendChild(d);
   const close=()=>{d.remove();document.removeEventListener('keydown',kd)},kd=e=>{if(e.key==='Escape')close();if(e.key==='ArrowLeft')go(1);if(e.key==='ArrowRight')go(-1)};
   const go=k=>{if(ids.length<2)return;i=(i+k+ids.length)%ids.length;z=false;draw()};
@@ -1148,7 +1159,9 @@ async function lbOpen(ids,i){ids=ids.filter(Boolean);if(!ids.length)return;i=Mat
     d.innerHTML=`<div class="lbv-sc${z?' z':''}">${photoCache[id]?`<img src="${photoCache[id]}" alt="">`:`<p style="color:#fff">${esc(t('photo_missing'))}</p>`}</div>
      <button class="xbtn lbv-x" aria-label="${esc(t('close'))}">${IC.x}</button>
      ${ids.length>1?`<button class="lbv-n lbv-p" aria-label="prev">‹</button><button class="lbv-n lbv-f" aria-label="next">›</button><div class="lbv-c num">${i+1} / ${ids.length}</div>`:''}
+     ${opt.del&&opt.del(id)?`<button class="btn bad sm lbv-d">🗑️ ${esc(t(isMgr()?'ph_del':'ph_del_req'))}</button>`:''}
      <div class="lbv-h">${esc(t('photo_zoom_hint'))}</div>`;
+    const DB=d.querySelector('.lbv-d');if(DB)DB.onclick=()=>{if(!window.confirm(t(isMgr()?'ph_del_q':'ph_del_req_q')))return;close();opt.onDel(id)};
     d.querySelector('.lbv-x').onclick=close;const im=d.querySelector('img');if(im)im.onclick=e=>{e.stopPropagation();z=!z;d.querySelector('.lbv-sc').classList.toggle('z',z)};
     const P=d.querySelector('.lbv-p'),F=d.querySelector('.lbv-f');if(P)P.onclick=()=>go(-1);if(F)F.onclick=()=>go(1);
     d.querySelector('.lbv-sc').onclick=e=>{if(e.target.classList.contains('lbv-sc')&&!z)close()}}
@@ -1230,7 +1243,12 @@ function submitAppr(o){(S.approvals=S.approvals||[]).push({id:uid('a'),status:'p
 const apprTitle=a=>t('appr_'+a.kind+'_'+a.op);
 function apprDiff(a){const fl={pay:[['amount','amount'],['date','date'],['method','method'],['ref','ref'],['bank','bank']],client:[['name','name'],['cr','cr'],['vatNo','vat_no'],['contact','contact'],['phone','phone'],['address','address'],['terms','terms'],['days','credit_days'],['limit','credit_limit']],fuel:[['amount','amount'],['date','date'],['ref','ref'],['note','notes']],maint:[['part','maint_part'],['type','ex_type'],['date','date'],['cost','amount'],['odo','odometer'],['workshop','workshop'],['note','notes']],exp:[['type','ex_type'],['amount','amount'],['date','date'],['pay','fuel_pay'],['liters','liters_n'],['station','station'],['desc','desc']],fixed:[['cat','category'],['recur','fx_recur'],['month','month'],['until','fx_until_l'],['amount','amount'],['truckId','applies_to'],['driverId','driver'],['note','notes']]}[a.kind]||[];
   const fmt=(k,v)=>v===undefined||v===null||v===''?'—':k==='cat'&&a.kind==='fixed'?catName(v):k==='driverId'?(v?driverName(v):'—'):k==='method'||k==='terms'||k==='cat'||((a.kind==='exp'||a.kind==='maint')&&k==='type')?t(v):a.kind==='maint'&&k==='part'?t(v==='trailer'?'trailer_part':'head'):k==='cost'?moneyT(v):a.kind==='exp'&&k==='pay'?t('fuel_pay_'+v):k==='truckId'?(v?plateOf(v):t('general')):k==='amount'||k==='limit'?moneyT(v):k==='date'?fdate(v):k==='month'||k==='until'?fmonth(v):k==='recur'?t(v==='monthly'?'fx_r_monthly':v==='annual'?'fx_r_annual':'fx_r_once'):String(v);
-  return fl.map(([k,l])=>{const b=a.before?a.before[k]:undefined,n=a.after?a.after[k]:undefined;
+  let ph='';if(['exp','pay','maint'].includes(a.kind)&&(a.before||a.after)){const B=a.before?phList(a.before):[],N=a.after?(Array.isArray(a.after.photos)?a.after.photos:phList(a.after)):B;
+    const rm=a.op==='del'?[]:B.filter(x=>!N.includes(x)),ad=a.op==='del'?[]:N.filter(x=>!B.includes(x)),th=L=>`<div class="thumbs" style="margin-top:4px">${L.map(id=>`<img class="thumb" style="width:48px;height:48px" data-ph="${esc(id)}" data-act="photo-view" data-id="${esc(id)}" alt="">`).join('')}</div>`;
+    if(rm.length)ph+=`<div class="small" style="background:var(--bad-soft,#fde8e8);border-radius:8px;padding:6px 8px;margin:0 -8px"><b>🗑️ ${esc(t('ph_appr_rm',{n:rm.length}))}</b>${th(rm)}</div>`;
+    if(ad.length)ph+=`<div class="small" style="background:var(--amber-soft);border-radius:8px;padding:6px 8px;margin:0 -8px"><b>➕ ${esc(t('ph_appr_add',{n:ad.length}))}</b>${th(ad)}</div>`;
+    if(!rm.length&&!ad.length&&B.length)ph+=`<div class="spread small"><span class="muted">${esc(t('photos_n'))}</span><span class="num">${B.length}</span></div>`}
+  return ph+fl.map(([k,l])=>{const b=a.before?a.before[k]:undefined,n=a.after?a.after[k]:undefined;
     if(a.op==='edit'){const nv=n===undefined?b:n;if(String(b??'')===String(nv??'')){if(b===undefined||b===null||b==='')return'';return`<div class="spread small"><span class="muted">${esc(t(l))}</span><span>${esc(fmt(k,b))}</span></div>`}
       return`<div class="spread small" style="background:var(--amber-soft);border-radius:8px;padding:6px 8px;margin:0 -8px"><span><b>${esc(t(l))}</b> <span class="pill warn" style="font-size:10px;padding:1px 6px">${esc(t('appr_chg'))}</span></span><span><s class="muted">${esc(fmt(k,b))}</s> ← <b>${esc(fmt(k,nv))}</b></span></div>`}
     const v=a.op==='del'?b:n;if(v===undefined||v===null||v==='')return'';return`<div class="spread small"><span class="muted">${esc(t(l))}</span><b>${esc(fmt(k,v))}</b></div>`}).join('')}
@@ -1380,7 +1398,7 @@ const tOdo=x=>Math.max(+x.odo||0,...S.trips.filter(p=>p.truckId===x.id).map(p=>M
 
 /* ---------- form sheet ---------- */
 /* field: {k,l,type,opts:[[v,label]],req,full,show(f),onch(f),hint,min,step} */
-function openForm(o){ui.sheet=o;ui.form=Object.assign({},o.values||{});ui.errs={};renderSheet();setTimeout(()=>{const el=$('#sheet input:not([type=file]),#sheet select');if(el&&!o.noFocus)el.focus({preventScroll:true})},60)}
+function openForm(o){ui.sheet=o;ui.form=Object.assign({},o.values||{});ui.errs={};ui.phOrig={};(o.fields||[]).forEach(f=>{if(f.type==='photos')ui.phOrig[f.k]=Array.isArray(ui.form[f.k])?[...ui.form[f.k]]:[]});renderSheet();setTimeout(()=>{const el=$('#sheet input:not([type=file]),#sheet select');if(el&&!o.noFocus)el.focus({preventScroll:true})},60)}
 function closeSheet(){ui.sheet=null;ui.form={};$('#sheet').innerHTML=''}
 // a location is stored as a maps link; plain "lat, lng" is turned into one
 function normLoc(v){v=String(v||'').trim();if(!v)return'';const u=v.match(/https?:\/\/\S+/i);if(u)return u[0];
@@ -1415,7 +1433,7 @@ function fieldHTML(f){const v=ui.form[f.k]??'',err=ui.errs[f.k]?' err':'',lab=`<
   if(f.type==='loc')return`<div class="fld full${err}">${lab}<input id="${id}" type="url" inputmode="url" dir="ltr" value="${esc(v)}" data-fk="${f.k}" autocomplete="off" placeholder="${esc(t('loc_ph'))}">
     <div class="row"><button type="button" class="btn sm" data-act="loc-pick" data-type="${f.k}">${IC.pin}${esc(t('loc_pick'))}</button><button type="button" class="btn sec sm" data-act="loc-here" data-type="${f.k}">${esc(t('loc_here'))}</button>${normLoc(v)?locBtn(normLoc(v),t('open_map')):''}</div>${f.hint?`<span class="hint">${esc(f.hint)}</span>`:''}</div>`;
   if(f.type==='textarea')return`<label class="fld full${err}" for="${id}">${lab}<textarea id="${id}" data-fk="${f.k}"${f.rows?` rows="${f.rows}" style="min-height:${f.rows*1.7}em"`:''}>${esc(v)}</textarea></label>`;
-  if(f.type==='photos'){const arr=Array.isArray(v)?v:[];return`<div class="fld full${err}">${lab}<div class="thumbs">${arr.map(id=>`<span class="ph"><img class="thumb" data-ph="${esc(id)}" data-act="ph-open" data-type="${f.k}" data-id="${esc(id)}" style="cursor:zoom-in" alt=""><button type="button" class="phx" data-act="ph-del" data-type="${f.k}" data-id="${esc(id)}" aria-label="${esc(t('delete'))}">×</button></span>`).join('')}<label class="thumb addph" role="button">${IC.plus}<input type="file" accept="image/*" multiple data-photos="${f.k}" hidden></label></div>${f.hint?`<span class="hint">${esc(f.hint)}</span>`:''}</div>`}
+  if(f.type==='photos'){const arr=Array.isArray(v)?v:[];return`<div class="fld full${err}">${lab}<div class="thumbs">${arr.map(id=>`<span class="ph"><img class="thumb" data-ph="${esc(id)}" data-act="ph-open" data-type="${f.k}" data-id="${esc(id)}" style="cursor:zoom-in" alt="">${phSaved(f.k,id)?'':`<button type="button" class="phx" data-act="ph-del" data-type="${f.k}" data-id="${esc(id)}" aria-label="${esc(t('delete'))}">×</button>`}</span>`).join('')}<label class="thumb addph" role="button">${IC.plus}<input type="file" accept="image/*" multiple data-photos="${f.k}" hidden></label></div>${f.hint?`<span class="hint">${esc(f.hint)}</span>`:''}</div>`}
   if(f.type==='photo')return`<div class="fld full">${lab}<div class="photo-in">${v?`<img data-ph="${esc(v)}" data-act="ph-one" data-id="${esc(v)}" style="cursor:zoom-in" alt="">`:''}<label class="btn sec sm">${IC.upload}${esc(v?t('change_photo'):t('add_photo'))}<input type="file" accept="image/*" data-photo="${f.k}" hidden></label></div></div>`;
   const ty=f.type==='number'?'text':(f.type||'text'),im=f.type==='number'?' inputmode="decimal" dir="ltr"':f.type==='tel'?' inputmode="tel" dir="ltr"':f.type==='pin'?' inputmode="numeric" maxlength="4" dir="ltr"':'';
   return`<label class="fld${err}${f.full?' full':''}" for="${id}">${lab}<input id="${id}" type="${ty==='pin'?'password':ty}"${im} value="${esc(v)}" data-fk="${f.k}" autocomplete="off">${f.hint?`<span class="hint">${esc(f.hint)}</span>`:''}</label>`}
@@ -1488,7 +1506,7 @@ function expenseForm(p,e){const own=isDriver()&&p.driverId===SES.id;if(!canTripE
     {k:'workshop',l:t('workshop'),show:f=>f.type==='ex_maint'},
     {k:'tyreId',l:t('tyre'),type:'select',opts:opt(tyres,x=>x.pos+' · '+x.brand),show:f=>f.type==='ex_tyre'},
     {k:'action',l:t('tyre_action'),type:'select',opts:[['repair',t('repair')],['replace',t('replace')]],show:f=>f.type==='ex_tyre',empty:false},
-    {k:'desc',l:t('desc'),full:true,show:f=>f.type!=='ex_diesel'},{k:'photos',l:t('photos_n'),type:'photos',full:true}],
+    {k:'desc',l:t('desc'),full:true,show:f=>f.type!=='ex_diesel'},{k:'photos',l:t('photos_n'),type:'photos',full:true,apprDel:true}],
    onDel:()=>{if(needsAppr()){submitAppr({kind:'exp',op:'del',tripId:p.id,expId:e.id,before:{...e},dept:p.dept||null,label:`${t('trip')} #${p.no}`});return}p.expenses=p.expenses.filter(x=>x.id!==e.id)},
    onSave:v=>{v.photo=(v.photos||[])[0]||'';if(v.type==='ex_tyre'&&!v.action)v.action='repair';
      if(e&&needsAppr()){submitAppr({kind:'exp',op:'edit',tripId:p.id,expId:e.id,before:{...e},after:{...v},dept:p.dept||null,label:`${t('trip')} #${p.no}`});return}
@@ -1501,7 +1519,7 @@ function paymentForm(p,y){if(!guard('pay'))return;if(p.confirmed&&!isMgr())retur
   openForm({title:t('add_payment'),values:y?{...y,photos:phList(y)}:{photos:[],amount:Math.max(0,tripDue(p)),method:'m_transfer',date:today()},del:!!y,
    fields:[{k:'amount',l:t('amount')+' ('+t('sar')+')',type:'number',req:true,min:0.01},{k:'date',l:t('date'),type:'date',req:true},
     {k:'method',l:t('method'),type:'select',opts:keyOpts(['m_cash','m_transfer','m_cheque']),empty:false,full:true},
-    {k:'ref',l:t('ref'),show:f=>f.method!=='m_cash'},{k:'bank',l:t('bank'),show:f=>f.method!=='m_cash'},{k:'photos',l:t('photos_n'),type:'photos',full:true}],
+    {k:'ref',l:t('ref'),show:f=>f.method!=='m_cash'},{k:'bank',l:t('bank'),show:f=>f.method!=='m_cash'},{k:'photos',l:t('photos_n'),type:'photos',full:true,apprDel:true}],
    onDel:()=>{if(needsAppr()){submitAppr({kind:'pay',op:'del',tripId:p.id,payId:y.id,before:{...y},dept:p.dept||null,label:`${t('trip')} #${p.no}`});return}p.payments=p.payments.filter(x=>x.id!==y.id)},
    onSave:v=>{v.photo=(v.photos||[])[0]||'';if(needsAppr()){submitAppr({kind:'pay',op:y?'edit':'add',tripId:p.id,payId:y?y.id:null,before:y?{...y}:null,after:{...v},dept:p.dept||null,label:`${t('trip')} #${p.no}`});return}
      if(y)Object.assign(y,v);else p.payments.push({id:uid('y'),...v,by:SES.name});log(`${t('add_payment')} ${moneyT(v.amount)} · ${t('trip')} ${p.no}`)}})}
@@ -1527,7 +1545,7 @@ function maintForm(trk,x){if(!can('fleet')&&!can('expenses')&&!needsAppr())retur
   openForm({title:isNew?t('maint_new')+' · '+trk.plate:t(x.type),values:x?{...x}:{part:'head',type:'mt_service',date:today(),odo:tOdo(trk)},del:!isNew&&(isMgr()||can('fleet')||needsAppr()),
    fields:[{k:'part',l:t('maint_part'),type:'select',opts:[['head',t('head')],['trailer',t('trailer_part')]],empty:false},{k:'type',l:t('ex_type'),type:'select',opts:MT_TYPES.map(k=>[k,t(k)]),empty:false},
     {k:'date',l:t('date'),type:'date',req:true},{k:'cost',l:t('amount'),type:'number',req:true,min:0},{k:'odo',l:t('odometer'),type:'number',min:0},{k:'workshop',l:t('workshop')},
-    {k:'note',l:t('notes'),type:'textarea',full:true},{k:'photos',l:t('invoice_photo'),type:'photos',full:true}],
+    {k:'note',l:t('notes'),type:'textarea',full:true},{k:'photos',l:t('invoice_photo'),type:'photos',full:true,apprDel:true}],
    onDel:()=>{if(needsAppr()){submitAppr({kind:'maint',op:'del',maintId:x.id,before:{...x},dept:trk.dept||null,label:trk.plate});return}S.maint=S.maint.filter(y=>y.id!==x.id)},
    onSave:v=>{if(!isNew&&needsAppr()){submitAppr({kind:'maint',op:'edit',maintId:x.id,before:{...x},after:{...v},dept:trk.dept||null,label:trk.plate});return}
      if(isNew)S.maint.push({id:uid('m'),truckId:trk.id,dept:trk.dept,...v});else Object.assign(x,v);
@@ -1998,7 +2016,7 @@ V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','opcosts',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797976204</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797976754</p></main>`};
 
 V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m),B=fixedBreak(m),mg=isMgr();
   const pf=apprPending().filter(a=>a.kind==='fixed').length;
@@ -2230,8 +2248,9 @@ const ACT={
    openForm({title:t('add_unload_loc'),values:{unloadLoc:''},fields:[{k:'unloadLoc',l:t('unload_loc'),type:'loc',req:true}],onSave:v=>{p.unloadLoc=v.unloadLoc;log(`${t('unload_loc')} · ${t('trip')} ${p.no}`)}})},
  'drv-do':(id,el)=>{const p=byId('trips',id);if(p)driverAction(p,el.dataset.type)},
  'drv-exp':id=>{const p=byId('trips',id);if(!p)return;ui.stack=[{type:'trip',id}];render();expenseForm(p)},
- 'ph-open':(id,el)=>{const a=ui.form&&ui.form[el.dataset.type];const L=Array.isArray(a)?a:[id];lbOpen(L,L.indexOf(id))},
- 'ph-del':(id,el)=>{const k=el.dataset.type;ui.form[k]=(ui.form[k]||[]).filter(x=>x!==id);renderSheet()},
+ 'ph-open':(id,el)=>{const k=el.dataset.type,a=ui.form&&ui.form[k];const L=Array.isArray(a)?[...a]:[id];
+   lbOpen(L,L.indexOf(id),{del:x=>phSaved(k,x)&&phCanDel(k),onDel:x=>{ui.form[k]=(ui.form[k]||[]).filter(y=>y!==x);renderSheet();toast(isMgr()?t('ph_del_save'):t('ph_del_appr'))}})},
+ 'ph-del':(id,el)=>{const k=el.dataset.type;if(phSaved(k,id))return;ui.form[k]=(ui.form[k]||[]).filter(x=>x!==id);renderSheet()},
  'lb-close':(id,el,e)=>{ui.lightbox=null;render()},
  'logout':async()=>{if(CL.on){await pushOff();sbSignOut();S=emptyState(S.settings);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearPhotos()}SES=null;try{localStorage.removeItem(SES_KEY)}catch(e){}ui.loginUser=null;ui.stack=[];render()},
  'trips-filter':id=>{ui.filter=id;ui.tab='trips';ui.stack=[];render()},
