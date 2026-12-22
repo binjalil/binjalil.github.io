@@ -212,6 +212,16 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .amark svg{width:24px;height:24px}
 .brand .logo svg.mk{width:38px;height:38px}
 .invmark{display:flex;align-items:center;gap:10px}.invmark svg{width:44px;height:44px;flex:none}
+
+.lbv{position:fixed;inset:0;z-index:9999;background:rgba(5,10,16,.94);display:flex;align-items:center;justify-content:center}
+.lbv-sc{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pinch-zoom pan-x pan-y}
+.lbv-sc img{max-width:100vw;max-height:100vh;object-fit:contain;cursor:zoom-in}
+.lbv-sc.z{display:block}.lbv-sc.z img{max-width:none;max-height:none;width:220vw;cursor:zoom-out}
+.lbv-x{position:absolute;top:calc(14px + env(safe-area-inset-top));inset-inline-end:14px;z-index:2}
+.lbv-n{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:44px;height:64px;border:0;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;font-size:34px;line-height:1;cursor:pointer}
+.lbv-p{right:8px}.lbv-f{left:8px}
+.lbv-c{position:absolute;top:calc(22px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);color:#fff;font-size:14px;background:rgba(0,0,0,.35);padding:3px 10px;border-radius:99px;z-index:2}
+.lbv-h{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:rgba(255,255,255,.7);font-size:12px;z-index:2;pointer-events:none}
 </style></head><body><div id="app"></div><div id="sheet"></div><div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <script>// Languages: code, native name, direction
 const LANGS=[['ar','العربية','rtl'],['en','English','ltr'],['ur','اردو','rtl'],['hi','हिन्दी','ltr'],['bn','বাংলা','ltr']];
@@ -581,6 +591,9 @@ fr_own|خاصة بالشاحنة|Truck's own|||
 fr_share|حصة من التكاليف العامة|Share of general costs|||
 fr_share_n|حصتها من التكاليف العامة (تتوزع بالتساوي على شاحنات القسم):|Its share of general costs (split equally across the department's trucks):|||
 fr_admin_assets|أصول الإدارة|Admin assets|||
+photos_n|الصور (تقدر تضيف أكثر من صورة)|Photos (you can add several)|||
+photo_missing|الصورة غير متوفرة على هذا الجهاز|Photo not available on this device|||
+photo_zoom_hint|اضغط على الصورة للتكبير · اسحب يمين ويسار للتنقل|Tap to zoom · swipe to move between photos|||
 cost_report|تقرير تكاليف الإدارة والتشغيل|Admin & operating costs report|||
 cr_auto|تلقائي: تأمين وأقساط ورواتب سواقين الشاحنات|Automatic: insurance, instalments, truck drivers' pay|||
 cr_cmp|مقارنة شهرية|Monthly comparison|||
@@ -1125,8 +1138,25 @@ function idbOpen(){return new Promise(res=>{try{const r=indexedDB.open('naql-pho
 function photoPut(id,data){return new Promise(res=>{if(!idb)return res(false);try{const tx=idb.transaction('p','readwrite');tx.objectStore('p').put(data,id);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false)}catch(e){res(false)}})}
 function photoGet(id){return new Promise(res=>{if(!idb)return res(null);try{const r=idb.transaction('p').objectStore('p').get(id);r.onsuccess=()=>res(r.result||null);r.onerror=()=>res(null)}catch(e){res(null)}})}
 const photoCache={};
+const phList=x=>{const a=Array.isArray(x.photos)?[...x.photos]:[];if(x.photo&&!a.includes(x.photo))a.unshift(x.photo);return a};
+// full-screen photo viewer: works over forms, swipe/arrows between photos, tap to zoom
+async function lbOpen(ids,i){ids=ids.filter(Boolean);if(!ids.length)return;i=Math.max(0,Math.min(i||0,ids.length-1));let z=false;
+  const d=document.createElement('div');d.className='lbv';document.body.appendChild(d);
+  const close=()=>{d.remove();document.removeEventListener('keydown',kd)},kd=e=>{if(e.key==='Escape')close();if(e.key==='ArrowLeft')go(1);if(e.key==='ArrowRight')go(-1)};
+  const go=k=>{if(ids.length<2)return;i=(i+k+ids.length)%ids.length;z=false;draw()};
+  async function draw(){const id=ids[i];if(!photoCache[id])photoCache[id]=await photoGet(id);if(!photoCache[id]&&CL.ses)photoCache[id]=await phDownload(id);
+    d.innerHTML=`<div class="lbv-sc${z?' z':''}">${photoCache[id]?`<img src="${photoCache[id]}" alt="">`:`<p style="color:#fff">${esc(t('photo_missing'))}</p>`}</div>
+     <button class="xbtn lbv-x" aria-label="${esc(t('close'))}">${IC.x}</button>
+     ${ids.length>1?`<button class="lbv-n lbv-p" aria-label="prev">‹</button><button class="lbv-n lbv-f" aria-label="next">›</button><div class="lbv-c num">${i+1} / ${ids.length}</div>`:''}
+     <div class="lbv-h">${esc(t('photo_zoom_hint'))}</div>`;
+    d.querySelector('.lbv-x').onclick=close;const im=d.querySelector('img');if(im)im.onclick=e=>{e.stopPropagation();z=!z;d.querySelector('.lbv-sc').classList.toggle('z',z)};
+    const P=d.querySelector('.lbv-p'),F=d.querySelector('.lbv-f');if(P)P.onclick=()=>go(-1);if(F)F.onclick=()=>go(1);
+    d.querySelector('.lbv-sc').onclick=e=>{if(e.target.classList.contains('lbv-sc')&&!z)close()}}
+  let sx=null;d.addEventListener('touchstart',e=>{sx=e.touches.length===1&&!z?e.touches[0].clientX:null},{passive:true});
+  d.addEventListener('touchend',e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>50)go(dx<0?1:-1);sx=null});
+  document.addEventListener('keydown',kd);draw()}
 async function hydratePhotos(root){for(const img of root.querySelectorAll('img[data-ph]')){const id=img.dataset.ph;if(!photoCache[id])photoCache[id]=await photoGet(id);if(!photoCache[id]&&CL.ses)photoCache[id]=await phDownload(id);if(photoCache[id])img.src=photoCache[id];else img.style.display='none'}}
-function shrink(file){return new Promise(res=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const m=1000,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.6))};im.onerror=()=>res(null);im.src=fr.result};fr.onerror=()=>res(null);fr.readAsDataURL(file)})}
+function shrink(file){return new Promise(res=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const m=2000,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.85))};im.onerror=()=>res(null);im.src=fr.result};fr.onerror=()=>res(null);fr.readAsDataURL(file)})}
 
 /* ---------- state ---------- */
 function save(){try{if(S&&S.drivers)trackDriverTrucks()}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('⚠ storage full','bad')}if(CL.ready)clQueue()}
@@ -1385,8 +1415,8 @@ function fieldHTML(f){const v=ui.form[f.k]??'',err=ui.errs[f.k]?' err':'',lab=`<
   if(f.type==='loc')return`<div class="fld full${err}">${lab}<input id="${id}" type="url" inputmode="url" dir="ltr" value="${esc(v)}" data-fk="${f.k}" autocomplete="off" placeholder="${esc(t('loc_ph'))}">
     <div class="row"><button type="button" class="btn sm" data-act="loc-pick" data-type="${f.k}">${IC.pin}${esc(t('loc_pick'))}</button><button type="button" class="btn sec sm" data-act="loc-here" data-type="${f.k}">${esc(t('loc_here'))}</button>${normLoc(v)?locBtn(normLoc(v),t('open_map')):''}</div>${f.hint?`<span class="hint">${esc(f.hint)}</span>`:''}</div>`;
   if(f.type==='textarea')return`<label class="fld full${err}" for="${id}">${lab}<textarea id="${id}" data-fk="${f.k}"${f.rows?` rows="${f.rows}" style="min-height:${f.rows*1.7}em"`:''}>${esc(v)}</textarea></label>`;
-  if(f.type==='photos'){const arr=Array.isArray(v)?v:[];return`<div class="fld full${err}">${lab}<div class="thumbs">${arr.map(id=>`<span class="ph"><img class="thumb" data-ph="${esc(id)}" alt=""><button type="button" class="phx" data-act="ph-del" data-type="${f.k}" data-id="${esc(id)}" aria-label="${esc(t('delete'))}">×</button></span>`).join('')}<label class="thumb addph" role="button">${IC.plus}<input type="file" accept="image/*" multiple data-photos="${f.k}" hidden></label></div>${f.hint?`<span class="hint">${esc(f.hint)}</span>`:''}</div>`}
-  if(f.type==='photo')return`<div class="fld full">${lab}<div class="photo-in">${v?`<img data-ph="${esc(v)}" alt="">`:''}<label class="btn sec sm">${IC.upload}${esc(v?t('change_photo'):t('add_photo'))}<input type="file" accept="image/*" data-photo="${f.k}" hidden></label></div></div>`;
+  if(f.type==='photos'){const arr=Array.isArray(v)?v:[];return`<div class="fld full${err}">${lab}<div class="thumbs">${arr.map(id=>`<span class="ph"><img class="thumb" data-ph="${esc(id)}" data-act="ph-open" data-type="${f.k}" data-id="${esc(id)}" style="cursor:zoom-in" alt=""><button type="button" class="phx" data-act="ph-del" data-type="${f.k}" data-id="${esc(id)}" aria-label="${esc(t('delete'))}">×</button></span>`).join('')}<label class="thumb addph" role="button">${IC.plus}<input type="file" accept="image/*" multiple data-photos="${f.k}" hidden></label></div>${f.hint?`<span class="hint">${esc(f.hint)}</span>`:''}</div>`}
+  if(f.type==='photo')return`<div class="fld full">${lab}<div class="photo-in">${v?`<img data-ph="${esc(v)}" data-act="ph-one" data-id="${esc(v)}" style="cursor:zoom-in" alt="">`:''}<label class="btn sec sm">${IC.upload}${esc(v?t('change_photo'):t('add_photo'))}<input type="file" accept="image/*" data-photo="${f.k}" hidden></label></div></div>`;
   const ty=f.type==='number'?'text':(f.type||'text'),im=f.type==='number'?' inputmode="decimal" dir="ltr"':f.type==='tel'?' inputmode="tel" dir="ltr"':f.type==='pin'?' inputmode="numeric" maxlength="4" dir="ltr"':'';
   return`<label class="fld${err}${f.full?' full':''}" for="${id}">${lab}<input id="${id}" type="${ty==='pin'?'password':ty}"${im} value="${esc(v)}" data-fk="${f.k}" autocomplete="off">${f.hint?`<span class="hint">${esc(f.hint)}</span>`:''}</label>`}
 function renderSheet(){const o=ui.sheet;if(!o){$('#sheet').innerHTML='';return}
@@ -1448,7 +1478,7 @@ function tripForm(p){if(!guard('trips'))return;const isNew=!p;if(isNew&&!DS.clie
 function expenseForm(p,e){const own=isDriver()&&p.driverId===SES.id;if(!canTripExp()&&!own)return toast(t('not_allowed'),'bad');if(p.confirmed&&!isMgr())return toast(t('locked_note'),'bad');
   const tyres=S.tyres.filter(x=>x.truckId===p.truckId&&x.status!=='ty_replaced');
   const tk=byId('trucks',p.truckId),defPay=tk&&tk.fuelCard==='yes'?'card':'cash';
-  openForm({title:t('add_expense'),values:e?{pay:'cash',...e}:{type:'ex_diesel',date:today(),ppl:S.settings.dieselPrice,pay:defPay},del:!!e,
+  openForm({title:t('add_expense'),values:e?{pay:'cash',...e,photos:phList(e)}:{photos:[],type:'ex_diesel',date:today(),ppl:S.settings.dieselPrice,pay:defPay},del:!!e,
    fields:[{k:'type',l:t('ex_type'),type:'select',opts:keyOpts(['ex_diesel','ex_driver','ex_maint','ex_tyre','ex_other']),req:true,full:true,empty:false},
     {k:'liters',l:t('liters_n'),type:'number',min:0,show:f=>f.type==='ex_diesel',onch:f=>{if(f.liters&&f.ppl)f.amount=r2(f.liters*f.ppl)}},
     {k:'ppl',l:t('ppl'),type:'number',min:0,show:f=>f.type==='ex_diesel',onch:f=>{if(f.liters&&f.ppl)f.amount=r2(f.liters*f.ppl)}},
@@ -1458,9 +1488,9 @@ function expenseForm(p,e){const own=isDriver()&&p.driverId===SES.id;if(!canTripE
     {k:'workshop',l:t('workshop'),show:f=>f.type==='ex_maint'},
     {k:'tyreId',l:t('tyre'),type:'select',opts:opt(tyres,x=>x.pos+' · '+x.brand),show:f=>f.type==='ex_tyre'},
     {k:'action',l:t('tyre_action'),type:'select',opts:[['repair',t('repair')],['replace',t('replace')]],show:f=>f.type==='ex_tyre',empty:false},
-    {k:'desc',l:t('desc'),full:true,show:f=>f.type!=='ex_diesel'},{k:'photo',l:t('photo'),type:'photo'}],
+    {k:'desc',l:t('desc'),full:true,show:f=>f.type!=='ex_diesel'},{k:'photos',l:t('photos_n'),type:'photos',full:true}],
    onDel:()=>{if(needsAppr()){submitAppr({kind:'exp',op:'del',tripId:p.id,expId:e.id,before:{...e},dept:p.dept||null,label:`${t('trip')} #${p.no}`});return}p.expenses=p.expenses.filter(x=>x.id!==e.id)},
-   onSave:v=>{if(v.type==='ex_tyre'&&!v.action)v.action='repair';
+   onSave:v=>{v.photo=(v.photos||[])[0]||'';if(v.type==='ex_tyre'&&!v.action)v.action='repair';
      if(e&&needsAppr()){submitAppr({kind:'exp',op:'edit',tripId:p.id,expId:e.id,before:{...e},after:{...v},dept:p.dept||null,label:`${t('trip')} #${p.no}`});return}
      if(e)Object.assign(e,v);else p.expenses.push({id:uid('e'),...v,by:SES.name});
      if(v.type==='ex_tyre'&&v.tyreId){const ty=byId('tyres',v.tyreId);if(ty){ty.status=v.action==='replace'?'ty_replaced':'ty_repaired';if(v.action==='replace')setTimeout(()=>toast(t('tyre_replaced_note')),2700)}}
@@ -1468,12 +1498,12 @@ function expenseForm(p,e){const own=isDriver()&&p.driverId===SES.id;if(!canTripE
      log(`${t(v.type)} ${moneyT(v.amount)} · ${t('trip')} ${p.no}`)}})}
 
 function paymentForm(p,y){if(!guard('pay'))return;if(p.confirmed&&!isMgr())return toast(t('locked_note'),'bad');
-  openForm({title:t('add_payment'),values:y?{...y}:{amount:Math.max(0,tripDue(p)),method:'m_transfer',date:today()},del:!!y,
+  openForm({title:t('add_payment'),values:y?{...y,photos:phList(y)}:{photos:[],amount:Math.max(0,tripDue(p)),method:'m_transfer',date:today()},del:!!y,
    fields:[{k:'amount',l:t('amount')+' ('+t('sar')+')',type:'number',req:true,min:0.01},{k:'date',l:t('date'),type:'date',req:true},
     {k:'method',l:t('method'),type:'select',opts:keyOpts(['m_cash','m_transfer','m_cheque']),empty:false,full:true},
-    {k:'ref',l:t('ref'),show:f=>f.method!=='m_cash'},{k:'bank',l:t('bank'),show:f=>f.method!=='m_cash'},{k:'photo',l:t('photo'),type:'photo'}],
+    {k:'ref',l:t('ref'),show:f=>f.method!=='m_cash'},{k:'bank',l:t('bank'),show:f=>f.method!=='m_cash'},{k:'photos',l:t('photos_n'),type:'photos',full:true}],
    onDel:()=>{if(needsAppr()){submitAppr({kind:'pay',op:'del',tripId:p.id,payId:y.id,before:{...y},dept:p.dept||null,label:`${t('trip')} #${p.no}`});return}p.payments=p.payments.filter(x=>x.id!==y.id)},
-   onSave:v=>{if(needsAppr()){submitAppr({kind:'pay',op:y?'edit':'add',tripId:p.id,payId:y?y.id:null,before:y?{...y}:null,after:{...v},dept:p.dept||null,label:`${t('trip')} #${p.no}`});return}
+   onSave:v=>{v.photo=(v.photos||[])[0]||'';if(needsAppr()){submitAppr({kind:'pay',op:y?'edit':'add',tripId:p.id,payId:y?y.id:null,before:y?{...y}:null,after:{...v},dept:p.dept||null,label:`${t('trip')} #${p.no}`});return}
      if(y)Object.assign(y,v);else p.payments.push({id:uid('y'),...v,by:SES.name});log(`${t('add_payment')} ${moneyT(v.amount)} · ${t('trip')} ${p.no}`)}})}
 
 function truckForm(x){if(!guard('fleet'))return;const isNew=!x;
@@ -1790,13 +1820,13 @@ V.trip=id=>{const p=byId('trips',id);if(!p)return gone();const drv=isDriver();if
    
    <div class="spread tot"><span>${esc(t('trip_profit'))}</span><span class="${prof<0?'negv':'pos'}">${money(prof)}</span></div></div>`:''}
 
-  ${sec(t('expenses'),p.expenses.length?`<div class="list">${p.expenses.map(e=>`<button class="item" data-act="exp-edit" data-id="${e.id}"><span class="ic">${EXIC[e.type]||IC.coin}</span><span class="t"><b>${esc(t(e.type))}${e.type==='ex_tyre'&&e.action?' · '+esc(t(e.action)):''}${e.type==='ex_diesel'&&e.pay==='card'?' <span class="pill info">💳 '+esc(t('fuel_card'))+'</span>':''}</b><span>${fdate(e.date)}${e.liters?` · <span class="num">${nf(e.liters,0)}</span> ${t('liters')}`:''}${e.station?' · '+esc(e.station):''}${e.desc?' · '+esc(e.desc):''}${e.by?' · '+esc(e.by):''}</span></span><span class="e"><b>${money(e.amount)}</b>${e.photo?`<img class="thumb" style="width:34px;height:34px" data-ph="${esc(e.photo)}" alt="">`:''}</span></button>`).join('')}</div>`:emptyBox(),
+  ${sec(t('expenses'),p.expenses.length?`<div class="list">${p.expenses.map(e=>`<button class="item" data-act="exp-edit" data-id="${e.id}"><span class="ic">${EXIC[e.type]||IC.coin}</span><span class="t"><b>${esc(t(e.type))}${e.type==='ex_tyre'&&e.action?' · '+esc(t(e.action)):''}${e.type==='ex_diesel'&&e.pay==='card'?' <span class="pill info">💳 '+esc(t('fuel_card'))+'</span>':''}</b><span>${fdate(e.date)}${e.liters?` · <span class="num">${nf(e.liters,0)}</span> ${t('liters')}`:''}${e.station?' · '+esc(e.station):''}${e.desc?' · '+esc(e.desc):''}${e.by?' · '+esc(e.by):''}</span></span><span class="e"><b>${money(e.amount)}</b>${phList(e).length?`<img class="thumb" style="width:34px;height:34px" data-ph="${esc(phList(e)[0])}" alt="">${phList(e).length>1?`<span class="xs muted num">+${phList(e).length-1}</span>`:''}`:''}</span></button>`).join('')}</div>`:emptyBox(),
     canExp?`<button class="btn sec sm" data-act="exp-new">${IC.plus}${esc(t('add'))}</button>`:'')}
 
   ${p.status!=='cancelled'&&can('finance')?sec(t('payments'),`<div class="card sum"><div class="spread"><span>${esc(t('price'))}</span><span>${money(p.price)}</span></div><div class="spread"><span>${esc(t('vat'))} <span class="num">${p.vat??S.settings.vat}%</span></span><span>${money(tripVat(p))}</span></div>
      <div class="spread tot"><span>${esc(t('total_vat'))}</span><span>${money(tripTotal(p))}</span></div><div class="spread"><span>${esc(t('paid'))}</span><span class="pos">${money(tripPaid(p))}</span></div>
      <div class="spread"><span>${esc(t('remaining'))}</span><b class="${tripDue(p)>.01?'negv':''}">${money(Math.max(0,tripDue(p)))}</b></div><div class="spread"><span>${esc(t('due_date'))}</span><span>${fdate(dueDateOf(p))}</span></div></div>
-    ${p.payments.length?`<div class="list">${p.payments.map(y=>`<button class="item" data-act="pay-edit" data-id="${y.id}"><span class="ic">${IC.cash}</span><span class="t"><b>${esc(t(y.method))}${y.ref?' · <span class="num">'+esc(y.ref)+'</span>':''}</b><span>${fdate(y.date)} · ${esc(t('received_by'))}: ${esc(y.by||'—')}${y.bank?' · '+esc(y.bank):''}</span></span><span class="e"><b>${money(y.amount)}</b>${y.photo?`<img class="thumb" style="width:34px;height:34px" data-ph="${esc(y.photo)}" alt="">`:''}</span></button>`).join('')}</div>`:''}
+    ${p.payments.length?`<div class="list">${p.payments.map(y=>`<button class="item" data-act="pay-edit" data-id="${y.id}"><span class="ic">${IC.cash}</span><span class="t"><b>${esc(t(y.method))}${y.ref?' · <span class="num">'+esc(y.ref)+'</span>':''}</b><span>${fdate(y.date)} · ${esc(t('received_by'))}: ${esc(y.by||'—')}${y.bank?' · '+esc(y.bank):''}</span></span><span class="e"><b>${money(y.amount)}</b>${phList(y).length?`<img class="thumb" style="width:34px;height:34px" data-ph="${esc(phList(y)[0])}" alt="">${phList(y).length>1?`<span class="xs muted num">+${phList(y).length-1}</span>`:''}`:''}</span></button>`).join('')}</div>`:''}
     ${apprPending().filter(a=>a.kind==='pay'&&a.tripId===p.id).map(a=>`<div class="note warn small">⏳ ${esc(apprTitle(a))}${a.after&&a.after.amount!==undefined?' · <b class="num">'+esc(moneyT(a.after.amount))+'</b>':a.before?' · <b class="num">'+esc(moneyT(a.before.amount))+'</b>':''} · ${esc(t('appr_waiting'))}</div>`).join('')}
     ${p.confirmed?`<div class="note good">${IC.lock.replace('<svg','<svg style="width:16px;height:16px;vertical-align:-3px"')} ${esc(t('confirmed_by',{n:p.confirmed.by,d:fdt(p.confirmed.at)}))}</div>${isMgr()?`<button class="btn ghost sm" data-act="trip-unlock">${esc(t('act_unlock'))}</button>`:''}`
       :`<div class="row">${can('pay')&&tripDue(p)>.01?`<button class="btn" data-act="pay-new">${IC.plus}${esc(t('add_payment'))}</button>`:''}${isMgr()&&p.status==='delivered'?`<button class="btn good" data-act="trip-confirm" ${ps!=='pay_paid'?'disabled':''}>${IC.check}${esc(t('act_confirm'))}</button>`:''}</div>${p.status!=='delivered'?`<p class="muted xs" style="margin:0">${esc(t('prepay_note'))}</p>`:isMgr()&&ps!=='pay_paid'?`<p class="muted xs" style="margin:0">${esc(t('confirm_need_paid'))}</p>`:''}`}
@@ -1968,7 +1998,7 @@ V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','opcosts',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797964931</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797976204</p></main>`};
 
 V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m),B=fixedBreak(m),mg=isMgr();
   const pf=apprPending().filter(a=>a.kind==='fixed').length;
@@ -2200,6 +2230,7 @@ const ACT={
    openForm({title:t('add_unload_loc'),values:{unloadLoc:''},fields:[{k:'unloadLoc',l:t('unload_loc'),type:'loc',req:true}],onSave:v=>{p.unloadLoc=v.unloadLoc;log(`${t('unload_loc')} · ${t('trip')} ${p.no}`)}})},
  'drv-do':(id,el)=>{const p=byId('trips',id);if(p)driverAction(p,el.dataset.type)},
  'drv-exp':id=>{const p=byId('trips',id);if(!p)return;ui.stack=[{type:'trip',id}];render();expenseForm(p)},
+ 'ph-open':(id,el)=>{const a=ui.form&&ui.form[el.dataset.type];const L=Array.isArray(a)?a:[id];lbOpen(L,L.indexOf(id))},
  'ph-del':(id,el)=>{const k=el.dataset.type;ui.form[k]=(ui.form[k]||[]).filter(x=>x!==id);renderSheet()},
  'lb-close':(id,el,e)=>{ui.lightbox=null;render()},
  'logout':async()=>{if(CL.on){await pushOff();sbSignOut();S=emptyState(S.settings);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearPhotos()}SES=null;try{localStorage.removeItem(SES_KEY)}catch(e){}ui.loginUser=null;ui.stack=[];render()},
@@ -2251,7 +2282,8 @@ const ACT={
  'backup':async()=>{const photos={};if(idb){const ids=[];JSON.stringify(S).replace(/"(ph_[a-z0-9]+)"/g,(m,id)=>ids.push(id));for(const id of ids)photos[id]=await photoGet(id)}
    downloadText(`backup-${today()}.json`,JSON.stringify({app:'naql',S,photos}),'application/json');toast(t('backup_done'))},
  'reset':()=>{if(!guard('*'))return;ui.confirm={msg:t('wipe_data'),sub:t('wipe_confirm'),ok:t('wipe_data'),fn:()=>{S=emptyState(S.settings,S.users);clearPhotos();log(t('wipe_data'));ui.stack=[];ui.tab='home'}};render()},
- 'photo-view':id=>{if(ui.sheet)return;ui.lightbox=id;render()},
+ 'photo-view':(id,el)=>{const row=el&&el.closest('.thumbs'),L=row?[...row.querySelectorAll('[data-ph]')].map(x=>x.dataset.ph):[id];lbOpen(L,Math.max(0,L.indexOf(id)))},
+ 'ph-one':id=>lbOpen([id],0),
 };
 
 /* ---------- events ---------- */
