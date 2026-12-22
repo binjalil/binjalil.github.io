@@ -575,6 +575,12 @@ fr_pick|اختر الشاحنات|Choose trucks|||
 fr_all|كل الشاحنات|All trucks|||
 fr_sel_n|{n} من {t}|{n} of {t}|||
 fr_by_truck|حسب الشاحنة|By truck|||
+fr_fixed_t|تفاصيل التكاليف الثابتة|Fixed costs details|||
+fr_item|البند|Item|||
+fr_own|خاصة بالشاحنة|Truck's own|||
+fr_share|حصة من التكاليف العامة|Share of general costs|||
+fr_share_n|حصتها من التكاليف العامة (تتوزع بالتساوي على شاحنات القسم):|Its share of general costs (split equally across the department's trucks):|||
+fr_admin_assets|أصول الإدارة|Admin assets|||
 cost_report|تقرير تكاليف الإدارة والتشغيل|Admin & operating costs report|||
 cr_auto|تلقائي: تأمين وأقساط ورواتب سواقين الشاحنات|Automatic: insurance, instalments, truck drivers' pay|||
 cr_cmp|مقارنة شهرية|Monthly comparison|||
@@ -1873,12 +1879,24 @@ V.stmt=id=>{const c=byId('clients',id)||{},s=S.settings,m=ui.cm||'',ps=clientTri
   <p class="small">${esc(t('stmt_trips_n',{n:ps.length}))}${m?' · '+esc(t('balance'))+' ('+esc(t('all_months'))+'): <b class="num">'+money(clientBalance(id))+'</b>':''}</p>
   </div><p class="muted xs noprint">${esc(t('pdf_hint'))}</p><button class="btn noprint" data-act="print">${IC.printer}${esc(t('export_pdf'))}</button></main>`};
 
+// itemised fixed costs for one truck (sums to truckFixed)
+function truckFixBreak(id,m){const out={},add=(g,l,v)=>{v=r2(v);if(!v)return;const k=g+'|'+l;out[k]=(out[k]||0)+v};
+  const one=(mm,c)=>{const trk=byId('trucks',id);if(!trk)return;const dp=drvDept(trk),n=Math.max(1,S.trucks.filter(x=>x.status!=='ts_stopped'&&drvDept(x)===dp).length),L=fixedIn(mm,null),f=c*monthFactor(mm);
+    if(!trk.since||mm>=trk.since){add('own',t('ins_annual')+' ÷ 12',f*((+trk.insAnnual||0)/12));if(trk.own==='own_loan')add('own',t('installment'),f*(+trk.installment||0));
+      truckDriversAt(id,mm).forEach(d=>add('own',t('salary')+' + '+t('allowances')+' · '+d.name,f*((+d.salary||0)+(+d.allow||0))))}
+    L.filter(x=>x.truckId===id&&!x.driverId).forEach(x=>add('own',catName(x.cat)+(x.note?' · '+x.note:''),f*fxMonthly(x)));
+    L.filter(x=>x.driverId&&drvTruckAt(byId('drivers',x.driverId)||{},mm)===id).forEach(x=>add('own',catName(x.cat)+' · '+((byId('drivers',x.driverId)||{}).name||''),f*fxMonthly(x)));
+    add('own',t('dp_title')+' · '+trk.plate,f*deprM(trk,mm));
+    add('share',t('sec_admin'),f*adminCost(mm,dp)/n);add('share',t('sec_idle'),f*idleCost(mm,dp)/n);add('share',t('dp_title')+' · '+t('fr_admin_assets'),f*assetsDepr(mm,dp)/n)};
+  if(isR(m))rangeMonths(m).forEach(([mm,c])=>one(mm,c));else one(m,1);
+  return Object.entries(out).map(([k,v])=>{const [g,l]=k.split('|');return{g,l,v:r2(v)}})}
+
 const frSelIds=()=>{const all=DS.trucks.map(x=>x.id),sel=(ui.frSel||[]).filter(id=>all.includes(id));return sel.length?sel:all};
 function frData(m){const ids=frSelIds();
   const rows=ids.map(id=>{const x=byId('trucks',id)||{},ps=tripsIn(m,p=>p.truckId===id),ms=maintIn(m,id);
     const rev=sum(ps,p=>+p.price||0),ex=sum(ps,tripExp),mt=sum(ms,y=>+y.cost||0),fx=truckFixed(id,m),km=sum(ps,tripKm),lit=sum(ps,p=>sum(p.expenses.filter(e=>e.type==='ex_diesel'),e=>e.liters||0));
     const drv=[...new Set(ps.map(p=>p.driverId&&driverName(p.driverId)).filter(Boolean))];
-    return{id,plate:x.plate||'',drv,ps,ms,trips:ps.length,km,lit,rev,ex,mt,fx,net:r2(rev-ex-mt-fx),l100:km?lit/km*100:0}});
+    return{id,plate:x.plate||'',drv,ps,ms,fb:truckFixBreak(id,m),trips:ps.length,km,lit,rev,ex,mt,fx,net:r2(rev-ex-mt-fx),l100:km?lit/km*100:0}});
   const T={};['trips','km','lit','rev','ex','mt','fx','net'].forEach(k=>T[k]=r2(sum(rows,r=>r[k])));T.l100=T.km?T.lit/T.km*100:0;
   const byT={};rows.forEach(r=>r.ps.forEach(p=>p.expenses.forEach(e=>{byT[e.type]=(byT[e.type]||0)+(+e.amount||0)})));
   return{ids,rows,T,byT}}
@@ -1905,6 +1923,13 @@ V.fleetRep=()=>{if(!can('reports'))return bar(t('fr_title'))+`<main class="stack
   <h3 style="margin:6px 0 0">${esc(t('trips'))}</h3>
   ${D.T.trips?`<div class="tablewrap" style="border-color:#ddd"><table class="stmt"><thead><tr>${th(['trip','truck','rep_price','expenses','rep_net'])}</tr></thead><tbody>
    ${R.flatMap(r=>r.ps.map(p=>[r,p])).sort((a,b)=>(a[1].loadDate||'')<(b[1].loadDate||'')?-1:1).map(([r,p])=>`<tr><td style="white-space:normal"><b class="num">#${p.no}</b><br><span class="xs muted">${fdate(p.loadDate)} · ${esc(p.from||'')} ← ${esc(p.to||'')}${p.driverId?' · '+esc(driverName(p.driverId)):''}</span></td><td class="num">${esc(r.plate)}</td><td class="num">${nf(p.price)}</td><td class="num">${nf(tripExp(p))}</td><td class="num">${nf((+p.price||0)-tripExp(p))}</td></tr>`).join('')}</tbody></table></div>`:`<p class="small muted">—</p>`}
+  <h3 style="margin:6px 0 0">${esc(t('fr_fixed_t'))}</h3>
+  ${D.T.fx?`<div class="tablewrap" style="border-color:#ddd"><table class="stmt"><thead><tr>${th(['truck','fr_item','rep_cost'])}</tr></thead><tbody>
+   ${R.filter(r=>r.fx).map(r=>{const own=r.fb.filter(b=>b.g==='own'),sh=r.fb.filter(b=>b.g==='share'),sub=(a)=>r2(sum(a,b=>b.v));
+     return `<tr><td class="num" rowspan="${own.length+sh.length+(sh.length?1:0)+1}" style="vertical-align:top"><b>${esc(r.plate)}</b></td>${own.length?'':`<td class="muted small">${esc(t('fr_own'))}: —</td><td></td>`}${own.map((b,i)=>`${i?'<tr>':''}<td style="white-space:normal">${esc(b.l)}</td><td class="num">${nf(b.v)}</td></tr>`).join('')||'</tr>'}
+     ${sh.length?`<tr><td colspan="2" class="small muted" style="white-space:normal">${esc(t('fr_share_n'))}</td></tr>${sh.map(b=>`<tr><td style="white-space:normal">${esc(b.l)}</td><td class="num">${nf(b.v)}</td></tr>`).join('')}`:''}
+     <tr class="tot"><td>${esc(t('total'))} · ${esc(r.plate)}</td><td class="num">${nf(r.fx)}</td></tr>`}).join('')}</tbody>
+   <tfoot><tr class="tot"><td colspan="2">${esc(t('fixed_costs'))} · ${esc(t('total'))}</td><td class="num">${nf(D.T.fx)}</td></tr></tfoot></table></div>`:`<p class="small muted">—</p>`}
   <h3 style="margin:6px 0 0">${esc(t('maint_log'))}</h3>
   ${(ML=>ML.length?`<div class="tablewrap" style="border-color:#ddd"><table class="stmt"><thead><tr>${th(['date','truck','rep_maint_item','rep_cost'])}</tr></thead><tbody>
    ${ML.map(([r,y])=>`<tr><td class="num">${fdate(y.date)}</td><td class="num">${esc(r.plate)}</td><td style="white-space:normal">${esc(t(y.type))} · ${esc(t(y.part==='trailer'?'trailer_part':'head'))}${y.workshop?`<br><span class="xs muted">${esc(y.workshop)}</span>`:''}${y.note?`<br><span class="xs muted">${esc(y.note)}</span>`:''}</td><td class="num">${nf(y.cost)}</td></tr>`).join('')}</tbody>
@@ -1943,7 +1968,7 @@ V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','opcosts',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797964555</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797964931</p></main>`};
 
 V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m),B=fixedBreak(m),mg=isMgr();
   const pf=apprPending().filter(a=>a.kind==='fixed').length;
@@ -2217,6 +2242,7 @@ const ACT={
  'csv-fleet':()=>{const D=ui._fr;if(!D)return;const H=[t('truck'),t('drivers'),t('trips_count'),t('km_total'),t('revenue'),t('var_costs'),t('rep_maint'),t('fixed_costs'),t('net_profit'),t('l100')];
   const rows=D.rows.map(r=>[r.plate,r.drv.join(' - '),r.trips,r.km,r2(r.rev),r2(r.ex),r2(r.mt),r2(r.fx),r2(r.net),r.l100?r.l100.toFixed(1):'']);rows.push([t('total'),'',D.T.trips,D.T.km,D.T.rev,D.T.ex,D.T.mt,D.T.fx,D.T.net,D.T.l100?D.T.l100.toFixed(1):'']);
   rows.push([]);rows.push([t('trip'),t('truck'),t('date'),t('driver'),t('rep_price'),t('expenses'),t('rep_net')]);D.rows.forEach(r=>r.ps.forEach(p=>rows.push(['#'+p.no,r.plate,p.loadDate||'',p.driverId?driverName(p.driverId):'',r2(+p.price||0),tripExp(p),r2((+p.price||0)-tripExp(p))])));
+  rows.push([]);rows.push([t('fr_fixed_t'),t('truck'),t('fr_item'),t('rep_cost')]);D.rows.forEach(r=>{r.fb.forEach(b=>rows.push([b.g==='share'?t('fr_share'):t('fr_own'),r.plate,b.l,b.v]));if(r.fx)rows.push([t('total'),r.plate,'',r2(r.fx)])});
   rows.push([]);rows.push([t('maint_log'),t('truck'),t('date'),t('rep_maint_item'),t('workshop'),t('rep_cost')]);D.rows.forEach(r=>r.ms.forEach(y=>rows.push(['',r.plate,y.date||'',t(y.type)+' - '+t(y.part==='trailer'?'trailer_part':'head'),y.workshop||'',r2(+y.cost||0)])));
   csv(`fleet-report-${ui.month}.csv`,H,rows)},
  'csv-rep':()=>{const cols=ui._repCols,rows=ui._rep||[];csv(`report-${ui.repTab}-${ui.month}.csv`,cols.map(c=>c[1]),rows.map(r=>cols.map(c=>c[0]==='n'?r.n:c[0]==='l100'?(r.l100?r.l100.toFixed(1):''):typeof r[c[0]]==='number'?r2(r[c[0]]):r[c[0]])))},
