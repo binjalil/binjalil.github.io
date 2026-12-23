@@ -603,6 +603,13 @@ ph_del_save|اضغط «حفظ» عشان يتم الحذف|Press Save to complet
 ph_del_appr|اضغط «حفظ» عشان يروح الطلب للمدير|Press Save to send the request to the manager|||
 ph_appr_rm|حذف {n} صورة|Delete {n} photo(s)|||
 ph_appr_add|إضافة {n} صورة|Add {n} photo(s)|||
+appr_reason_t|سبب الطلب|Reason for the request|||
+appr_reason|سبب الطلب|Reason|||
+appr_reason_ph|اكتب سبب التعديل أو الحذف عشان يطلع للمدير|Explain why, for the manager|||
+appr_reason_ph_l|إرفاق صور (اختياري)|Attach photos (optional)|||
+appr_no_reason|ما فيه سبب مكتوب|No reason given|||
+appr_reason_add|إضافة سبب أو صورة|Add reason or photo|||
+appr_reason_edit|تعديل السبب|Edit reason|||
 cost_report|تقرير تكاليف الإدارة والتشغيل|Admin & operating costs report|||
 cr_auto|تلقائي: تأمين وأقساط ورواتب سواقين الشاحنات|Automatic: insurance, instalments, truck drivers' pay|||
 cr_cmp|مقارنة شهرية|Monthly comparison|||
@@ -1238,8 +1245,13 @@ const needsAppr=()=>!!SES&&SES.role==='accountant';
 const canTripExp=()=>can('expenses')||needsAppr();
 const apprPending=()=>(S.approvals||[]).filter(a=>a.status==='pending');
 const apprVisible=()=>(S.approvals||[]).filter(a=>isMgr()||a.byId===(SES&&SES.id));
-function submitAppr(o){(S.approvals=S.approvals||[]).push({id:uid('a'),status:'pending',by:SES.name,byId:SES.id,at:nowISO(),...o});
-  log(`${t('appr_req')}: ${apprTitle(o)}${o.label?' · '+o.label:''}`);setTimeout(()=>toast(t('appr_sent')),50)}
+function submitAppr(o){const a={id:uid('a'),status:'pending',by:SES.name,byId:SES.id,at:nowISO(),...o};(S.approvals=S.approvals||[]).push(a);
+  log(`${t('appr_req')}: ${apprTitle(o)}${o.label?' · '+o.label:''}`);setTimeout(()=>{toast(t('appr_sent'));apprReasonForm(a.id)},180)}
+// requester explains the reason, optionally with photos
+function apprReasonForm(id){const a=(S.approvals||[]).find(x=>x.id===id);if(!a||a.status!=='pending')return;
+  openForm({title:t('appr_reason_t'),values:{reason:a.reason||'',reasonPhotos:a.reasonPhotos||[]},noFocus:false,
+   fields:[{k:'reason',l:t('appr_reason')+' · '+apprTitle(a),type:'textarea',full:true,hint:t('appr_reason_ph')},{k:'reasonPhotos',l:t('appr_reason_ph_l'),type:'photos',full:true}],
+   onSave:v=>{const x=(S.approvals||[]).find(y=>y.id===id);if(!x)return;x.reason=(v.reason||'').trim();x.reasonPhotos=v.reasonPhotos||[]}})}
 const apprTitle=a=>t('appr_'+a.kind+'_'+a.op);
 function apprDiff(a){const fl={pay:[['amount','amount'],['date','date'],['method','method'],['ref','ref'],['bank','bank']],client:[['name','name'],['cr','cr'],['vatNo','vat_no'],['contact','contact'],['phone','phone'],['address','address'],['terms','terms'],['days','credit_days'],['limit','credit_limit']],fuel:[['amount','amount'],['date','date'],['ref','ref'],['note','notes']],maint:[['part','maint_part'],['type','ex_type'],['date','date'],['cost','amount'],['odo','odometer'],['workshop','workshop'],['note','notes']],exp:[['type','ex_type'],['amount','amount'],['date','date'],['pay','fuel_pay'],['liters','liters_n'],['station','station'],['desc','desc']],fixed:[['cat','category'],['recur','fx_recur'],['month','month'],['until','fx_until_l'],['amount','amount'],['truckId','applies_to'],['driverId','driver'],['note','notes']]}[a.kind]||[];
   const fmt=(k,v)=>v===undefined||v===null||v===''?'—':k==='cat'&&a.kind==='fixed'?catName(v):k==='driverId'?(v?driverName(v):'—'):k==='method'||k==='terms'||k==='cat'||((a.kind==='exp'||a.kind==='maint')&&k==='type')?t(v):a.kind==='maint'&&k==='part'?t(v==='trailer'?'trailer_part':'head'):k==='cost'?moneyT(v):a.kind==='exp'&&k==='pay'?t('fuel_pay_'+v):k==='truckId'?(v?plateOf(v):t('general')):k==='amount'||k==='limit'?moneyT(v):k==='date'?fdate(v):k==='month'||k==='until'?fmonth(v):k==='recur'?t(v==='monthly'?'fx_r_monthly':v==='annual'?'fx_r_annual':'fx_r_once'):String(v);
@@ -2016,7 +2028,7 @@ V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','opcosts',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1797976754</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1798013230</p></main>`};
 
 V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m),B=fixedBreak(m),mg=isMgr();
   const pf=apprPending().filter(a=>a.kind==='fixed').length;
@@ -2122,6 +2134,8 @@ V.approvals=()=>{const all=apprVisible().slice().sort((a,b)=>a.at<b.at?1:-1),pen
     ${a.label?`<div class="small">${esc(a.label)}</div>`:''}
     ${a.status==='pending'?apprCtx(a):''}
     ${a.op==='edit'?`<div class="muted xs">${esc(t('appr_full'))}${apprNchg(a)?` · <b style="color:var(--amber)">${apprNchg(a)} ${esc(t('appr_nchg'))}</b>`:''}</div>`:a.op==='del'?`<div class="muted xs">${esc(t('appr_del_full'))}</div>`:''}
+    ${a.reason||(a.reasonPhotos||[]).length?`<div class="note small stack" style="margin:0;gap:4px;border-inline-start:3px solid var(--amber)"><b>📝 ${esc(t('appr_reason'))}</b>${a.reason?`<div style="white-space:pre-wrap">${esc(a.reason)}</div>`:''}${(a.reasonPhotos||[]).length?`<div class="thumbs">${a.reasonPhotos.map(id=>`<img class="thumb" style="width:56px;height:56px" data-ph="${esc(id)}" data-act="photo-view" data-id="${esc(id)}" alt="">`).join('')}</div>`:''}</div>`:a.status==='pending'?`<div class="muted xs">📝 ${esc(t('appr_no_reason'))}</div>`:''}
+    ${a.status==='pending'&&!isMgr()&&a.byId===SES.id?`<button class="btn sm ghost" data-act="appr-reason" data-id="${a.id}">📝 ${esc(t(a.reason?'appr_reason_edit':'appr_reason_add'))}</button>`:''}
     <div class="stack" style="gap:6px">${apprDiff(a)}</div>
     <div class="muted xs">${esc(t('appr_by'))}: ${esc(a.by||'—')} · ${fdt(a.at)}${a.decidedBy?` · ${esc(a.status==='approved'?t('appr_approved'):t('appr_rejected'))}: ${esc(a.decidedBy)} ${fdt(a.decidedAt)}`:''}${a.note?` · ${esc(a.note)}`:''}</div>
     ${a.status==='pending'&&isMgr()?`<div class="row"><button class="btn good" data-act="appr-ok" data-id="${a.id}">${IC.check}${esc(t('appr_ok'))}</button><button class="btn ghost" style="color:var(--bad)" data-act="appr-no" data-id="${a.id}">${esc(t('appr_no'))}</button></div>`:''}</div>`;
@@ -2248,6 +2262,7 @@ const ACT={
    openForm({title:t('add_unload_loc'),values:{unloadLoc:''},fields:[{k:'unloadLoc',l:t('unload_loc'),type:'loc',req:true}],onSave:v=>{p.unloadLoc=v.unloadLoc;log(`${t('unload_loc')} · ${t('trip')} ${p.no}`)}})},
  'drv-do':(id,el)=>{const p=byId('trips',id);if(p)driverAction(p,el.dataset.type)},
  'drv-exp':id=>{const p=byId('trips',id);if(!p)return;ui.stack=[{type:'trip',id}];render();expenseForm(p)},
+ 'appr-reason':id=>apprReasonForm(id),
  'ph-open':(id,el)=>{const k=el.dataset.type,a=ui.form&&ui.form[k];const L=Array.isArray(a)?[...a]:[id];
    lbOpen(L,L.indexOf(id),{del:x=>phSaved(k,x)&&phCanDel(k),onDel:x=>{ui.form[k]=(ui.form[k]||[]).filter(y=>y!==x);renderSheet();toast(isMgr()?t('ph_del_save'):t('ph_del_appr'))}})},
  'ph-del':(id,el)=>{const k=el.dataset.type;if(phSaved(k,id))return;ui.form[k]=(ui.form[k]||[]).filter(x=>x!==id);renderSheet()},
