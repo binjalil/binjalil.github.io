@@ -905,6 +905,8 @@ maint_short|صيانة|Maint.
 rep_net|الصافي|Net
 rep_text|نص التقرير (تقدر تعدّل عليه)|Report text (editable)
 share|مشاركة|Share
+fr_op_net|الصافي قبل التكاليف الثابتة (للتحويل)|Net before fixed costs (to transfer)
+fr_net_after|الصافي بعد التكاليف الثابتة|Net after fixed costs
 exp_del_ph|هذا المصروف فيه صور محفوظة، حذفه للمدير بس|This expense has saved photos — only the manager can delete it
 exp_edit_log|تعديل مصروف|Expense edited
 exp_del_log|حذف مصروف|Expense deleted
@@ -2017,12 +2019,12 @@ V.fleetRep=()=>{if(!can('reports'))return bar(t('fr_title'))+`<main class="stack
   <div class="small"><b>${esc(t('trucks'))}:</b> ${allSel?esc(t('fr_all')):''} <span class="num">${esc(R.map(r=>r.plate).join(' · '))}</span>${scope()==='all'?'':' · '+esc(deptName(scope()))}</div>
   <h3 style="margin:6px 0 0">${esc(t('rep_summary'))}</h3>
   <div class="tablewrap" style="border-color:#ddd"><table class="stmt"><tbody>
-   ${row(esc(t('trips_count')),int(D.T.trips))}${row(esc(t('km_total')),int(D.T.km))}${row(esc(t('revenue')),nf(D.T.rev))}${row('− '+esc(t('var_costs')),nf(D.T.ex))}${row('− '+esc(t('rep_maint')),nf(D.T.mt))}${row('− '+esc(t('fixed_costs')),nf(D.T.fx))}</tbody>
-   <tfoot><tr class="tot"><td>${esc(t('net_profit'))} (${t('sar')})</td><td class="num">${nf(D.T.net)}</td></tr></tfoot></table></div>
+   ${row(esc(t('trips_count')),int(D.T.trips))}${row(esc(t('km_total')),int(D.T.km))}${row(esc(t('revenue')),nf(D.T.rev))}${row('− '+esc(t('var_costs')),nf(D.T.ex))}${row('− '+esc(t('rep_maint')),nf(D.T.mt))}${row('<b>= '+esc(t('fr_op_net'))+'</b>','<b>'+nf(r2(D.T.rev-D.T.ex-D.T.mt))+'</b>','tot')}${row('− '+esc(t('fixed_costs')),nf(D.T.fx))}</tbody>
+   <tfoot><tr class="tot"><td>= ${esc(t('fr_net_after'))} (${t('sar')})</td><td class="num">${nf(D.T.net)}</td></tr></tfoot></table></div>
   <h3 style="margin:6px 0 0">${esc(t('fr_by_truck'))}</h3>
-  <div class="tablewrap" style="border-color:#ddd"><table class="stmt"><thead><tr>${th(['truck','trips_count','km_total','revenue','var_costs','rep_maint','fixed_costs','net_profit','l100'])}</tr></thead><tbody>
-   ${R.map(r=>`<tr><td style="white-space:normal"><button style="all:unset;cursor:pointer;color:var(--brand,inherit)" data-act="open" data-type="truck" data-id="${r.id}"><b class="num">${esc(r.plate)}</b></button>${r.drv.length?`<br><span class="xs muted">${esc(r.drv.join('، '))}</span>`:''}</td><td class="num">${int(r.trips)}</td><td class="num">${int(r.km)}</td><td class="num">${nf(r.rev)}</td><td class="num">${nf(r.ex)}</td><td class="num">${nf(r.mt)}</td><td class="num">${nf(r.fx)}</td><td class="num ${r.net<0?'negv':''}"><b>${nf(r.net)}</b></td><td class="num">${r.l100?nf(r.l100,1):'—'}</td></tr>`).join('')}</tbody>
-   <tfoot><tr class="tot"><td>${esc(t('total'))}</td><td class="num">${int(D.T.trips)}</td><td class="num">${int(D.T.km)}</td><td class="num">${nf(D.T.rev)}</td><td class="num">${nf(D.T.ex)}</td><td class="num">${nf(D.T.mt)}</td><td class="num">${nf(D.T.fx)}</td><td class="num">${nf(D.T.net)}</td><td class="num">${D.T.l100?nf(D.T.l100,1):'—'}</td></tr></tfoot></table></div>
+  <div class="tablewrap" style="border-color:#ddd"><table class="stmt"><thead><tr>${th(['truck','trips_count','km_total','revenue','var_costs','rep_maint','fr_op_net','fixed_costs','fr_net_after','l100'])}</tr></thead><tbody>
+   ${R.map(r=>`<tr><td style="white-space:normal"><button style="all:unset;cursor:pointer;color:var(--brand,inherit)" data-act="open" data-type="truck" data-id="${r.id}"><b class="num">${esc(r.plate)}</b></button>${r.drv.length?`<br><span class="xs muted">${esc(r.drv.join('، '))}</span>`:''}</td><td class="num">${int(r.trips)}</td><td class="num">${int(r.km)}</td><td class="num">${nf(r.rev)}</td><td class="num">${nf(r.ex)}</td><td class="num">${nf(r.mt)}</td><td class="num ${r2((+r.rev||0)-(+r.ex||0)-(+r.mt||0))<0?'negv':''}"><b>${nf(r2((+r.rev||0)-(+r.ex||0)-(+r.mt||0)))}</b></td><td class="num">${nf(r.fx)}</td><td class="num ${r.net<0?'negv':''}"><b>${nf(r.net)}</b></td><td class="num">${r.l100?nf(r.l100,1):'—'}</td></tr>`).join('')}</tbody>
+   <tfoot><tr class="tot"><td>${esc(t('total'))}</td><td class="num">${int(D.T.trips)}</td><td class="num">${int(D.T.km)}</td><td class="num">${nf(D.T.rev)}</td><td class="num">${nf(D.T.ex)}</td><td class="num">${nf(D.T.mt)}</td><td class="num">${nf(r2(D.T.rev-D.T.ex-D.T.mt))}</td><td class="num">${nf(D.T.fx)}</td><td class="num">${nf(D.T.net)}</td><td class="num">${D.T.l100?nf(D.T.l100,1):'—'}</td></tr></tfoot></table></div>
   ${Object.keys(D.byT).length?`<h3 style="margin:6px 0 0">${esc(t('rep_exp_types'))}</h3><div class="tablewrap" style="border-color:#ddd"><table class="stmt"><tbody>${Object.entries(D.byT).map(([k,v])=>row(esc(t(k)),nf(v))).join('')}</tbody></table></div>`:''}
   <h3 style="margin:6px 0 0">${esc(t('trips'))}</h3>
   ${D.T.trips?`<div class="tablewrap" style="border-color:#ddd"><table class="stmt"><thead><tr>${th(['trip','truck','rep_price','expenses','rep_net'])}</tr></thead><tbody>
@@ -2072,7 +2074,7 @@ V.truckRep=id=>{if(!can('finance'))return bar(t('truck_report'))+`<main class="s
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','opcosts',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1798152882</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1798153573</p></main>`};
 
 V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m),B=fixedBreak(m),mg=isMgr();
   const pf=apprPending().filter(a=>a.kind==='fixed').length;
@@ -2353,8 +2355,8 @@ const ACT={
  'confirm-no':(id,el,e)=>{if(e.target!==el&&el.classList.contains('scrim'))return;ui.confirm=null;render()},
  'confirm-yes':()=>{const c=ui.confirm;ui.confirm=null;const r=c.fn();if(r!==false){save();}render()},
  'fr-all':()=>{ui.frSel=[];render()},'fr-sel':id=>{const a=ui.frSel||[];ui.frSel=a.includes(id)?a.filter(x=>x!==id):[...a,id];render()},
- 'csv-fleet':()=>{const D=ui._fr;if(!D)return;const H=[t('truck'),t('drivers'),t('trips_count'),t('km_total'),t('revenue'),t('var_costs'),t('rep_maint'),t('fixed_costs'),t('net_profit'),t('l100')];
-  const rows=D.rows.map(r=>[r.plate,r.drv.join(' - '),r.trips,r.km,r2(r.rev),r2(r.ex),r2(r.mt),r2(r.fx),r2(r.net),r.l100?r.l100.toFixed(1):'']);rows.push([t('total'),'',D.T.trips,D.T.km,D.T.rev,D.T.ex,D.T.mt,D.T.fx,D.T.net,D.T.l100?D.T.l100.toFixed(1):'']);
+ 'csv-fleet':()=>{const D=ui._fr;if(!D)return;const H=[t('truck'),t('drivers'),t('trips_count'),t('km_total'),t('revenue'),t('var_costs'),t('rep_maint'),t('fr_op_net'),t('fixed_costs'),t('fr_net_after'),t('l100')];
+  const rows=D.rows.map(r=>[r.plate,r.drv.join(' - '),r.trips,r.km,r2(r.rev),r2(r.ex),r2(r.mt),r2((+r.rev||0)-(+r.ex||0)-(+r.mt||0)),r2(r.fx),r2(r.net),r.l100?r.l100.toFixed(1):'']);rows.push([t('total'),'',D.T.trips,D.T.km,D.T.rev,D.T.ex,D.T.mt,r2(D.T.rev-D.T.ex-D.T.mt),D.T.fx,D.T.net,D.T.l100?D.T.l100.toFixed(1):'']);
   rows.push([]);rows.push([t('trip'),t('truck'),t('date'),t('driver'),t('rep_price'),t('expenses'),t('rep_net')]);D.rows.forEach(r=>r.ps.forEach(p=>rows.push(['#'+p.no,r.plate,p.loadDate||'',p.driverId?driverName(p.driverId):'',r2(+p.price||0),tripExp(p),r2((+p.price||0)-tripExp(p))])));
   rows.push([]);rows.push([t('fr_fixed_t'),t('truck'),t('fr_item'),t('rep_cost')]);D.rows.forEach(r=>{r.fb.forEach(b=>rows.push([b.g==='share'?t('fr_share'):t('fr_own'),r.plate,b.l,b.v]));if(r.fx)rows.push([t('total'),r.plate,'',r2(r.fx)])});
   rows.push([]);rows.push([t('maint_log'),t('truck'),t('date'),t('rep_maint_item'),t('workshop'),t('rep_cost')]);D.rows.forEach(r=>r.ms.forEach(y=>rows.push(['',r.plate,y.date||'',t(y.type)+' - '+t(y.part==='trailer'?'trailer_part':'head'),y.workshop||'',r2(+y.cost||0)])));
