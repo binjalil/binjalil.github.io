@@ -905,6 +905,20 @@ maint_short|صيانة|Maint.
 rep_net|الصافي|Net
 rep_text|نص التقرير (تقدر تعدّل عليه)|Report text (editable)
 share|مشاركة|Share
+exp_del_ph|هذا المصروف فيه صور محفوظة، حذفه للمدير بس|This expense has saved photos — only the manager can delete it
+exp_edit_log|تعديل مصروف|Expense edited
+exp_del_log|حذف مصروف|Expense deleted
+act_filter|فلتر السجل|Filter log
+act_all|الكل|Everyone
+act_load|عرض|Show
+act_n|{n} حركة|{n} entries
+restore_q|استرجاع النسخة الاحتياطية؟|Restore the backup?
+restore_cloud_sub|بنضيف من النسخة أي بيانات ناقصة بس. ما ينحذف شي ولا يتغيّر شي موجود.|Only missing records will be added back. Nothing is deleted or changed.
+restore_local_sub|بيرجع التطبيق مثل ما كان وقت النسخة، وأي شي أضيف بعدها بيروح.|The app will go back to the backup state; anything added after it will be lost.
+restore_added|انضاف {n} سجل من النسخة|{n} records restored
+bk_remind|💾 صار لك أكثر من أسبوع بدون نسخة احتياطية. نزّلها من «المزيد ← الإعدادات».|💾 It has been over a week since your last backup. Download one from More → Settings.
+acc_locked|تم قفل دخوله للتطبيق|App access locked
+acc_reopen|رجع للعمل: أرسل له كود تفعيل جديد|Back at work: send a new activation code
 `;
 const T={};
 for(const line of DICT.trim().split('\n')){const p=line.split('|');T[p[0]]=p.slice(1)}
@@ -916,7 +930,7 @@ function t(k,v){const r=T[k];let s=r?(r[LIDX[LANG]]||r[1]||r[0]):k;if(v)for(cons
 const SB_URL='https://nonpsctgviqhnvarkquu.supabase.co',SB_KEY='sb_publishable_sDpPkr_B0MGJ5He0AblgmQ_VHttmBxT';
 const SB_SES='naql-sb',SB_SYNC='naql-synced',SB_PHQ='naql-phq';
 const COLLS=['users','drivers','trucks','clients','routes','trips','fixed','driverTx','tyres','maint','depts','approvals','fuel'];
-const CL={on:true,ses:null,ready:false,loading:false,last:null,lastTs:null,synced:{},pending:{},profiles:{},dirty:false,offline:false,timer:null,busy:false,phq:[]};
+const CL={base:{},on:true,ses:null,ready:false,loading:false,last:null,lastTs:null,synced:{},pending:{},profiles:{},dirty:false,offline:false,timer:null,busy:false,phq:[]};
 const email=(id,gen)=>`${id}.${gen||1}@binjalil.app`;
 function h32(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+s.length.toString(36)}
 function clStore(){try{localStorage.setItem(SB_SES,JSON.stringify(CL.ses));localStorage.setItem(SB_SYNC,JSON.stringify({s:CL.synced,ts:CL.lastTs}));localStorage.setItem(SB_PHQ,JSON.stringify(CL.phq))}catch(e){}}
@@ -938,7 +952,7 @@ const rpc=(fn,args)=>sbFetch('/rest/v1/rpc/'+fn,{method:'POST',body:args||{}});
 async function sbSignIn(em,pw){const j=await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',auth:false,body:{email:em,password:pw}});setSes(j)}
 async function sbSignUp(em,pw){const j=await sbFetch('/auth/v1/signup',{method:'POST',auth:false,body:{email:em,password:pw}});
   if(!j||!j.access_token){if(j&&j.id||j&&j.user)return sbSignIn(em,pw);throw new Error('no_session')}setSes(j)}
-function sbSignOut(){const s=CL.ses;CL.ses=null;CL.synced={};CL.seen=null;CL.lastTs=null;CL.pending={};CL.ready=false;clStore();if(s)fetch(SB_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+s.access_token}}).catch(()=>{})}
+function sbSignOut(){const s=CL.ses;CL.ses=null;CL.synced={};CL.seen=null;CL.lastTs=null;CL.pending={};CL.base={};CL.ready=false;clStore();if(s)fetch(SB_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+s.access_token}}).catch(()=>{})}
 
 /* ---- map the app state to rows ---- */
 const SECRET=['pwHash','pwSalt','actCode','fail','lockUntil'];
@@ -959,10 +973,28 @@ function clQueue(){if(!CL.ready)return;const rows=rowsOf();
     else{delete CL.synced[k];CL.lastTs=null}}
   CL.seen={};for(const k in rows)CL.seen[k]=1;
   clearTimeout(CL.timer);CL.timer=setTimeout(clFlush,400)}
+// two people edited the same item: keep both changes (field by field, list items by id)
+const jeq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function merge3(b,l,s){if(jeq(l,b))return s;if(jeq(s,b)||s===undefined)return l;
+  const isO=x=>x&&typeof x==='object'&&!Array.isArray(x),idArr=x=>Array.isArray(x)&&x.every(e=>e&&typeof e==='object'&&e.id);
+  if(isO(b)&&isO(l)&&isO(s)){const o={};for(const k of new Set([...Object.keys(s),...Object.keys(l)])){const v=merge3(b[k],l[k],s[k]);if(v!==undefined)o[k]=v}return o}
+  if(idArr(l)&&idArr(s)&&(b===undefined||idArr(b))){const B=new Map((b||[]).map(e=>[e.id,e])),L=new Map(l.map(e=>[e.id,e])),out=[],done=new Set();
+    for(const e of s){done.add(e.id);const be=B.get(e.id),le=L.get(e.id);if(le)out.push(merge3(be,le,e));else if(!be||!jeq(be,e))out.push(e)}
+    for(const e of l)if(!done.has(e.id)){const be=B.get(e.id);if(!be||!jeq(be,e))out.push(e)}return out}
+  if(Array.isArray(b||[])&&Array.isArray(l)&&Array.isArray(s)&&[...(b||[]),...l,...s].every(x=>typeof x!=='object')){const B=b||[];
+    return [...s.filter(x=>!(B.includes(x)&&!l.includes(x))),...l.filter(x=>!s.includes(x)&&!B.includes(x))]}
+  return l}
+async function clMerge(keys){const by={};for(const k of keys){const r=CL.pending[k];if(!r||r.deleted||!CL.base[k]||!COLLS.includes(r.coll))continue;(by[r.coll]=by[r.coll]||[]).push(r.id)}
+  let fixed=false;for(const c in by)for(let i=0;i<by[c].length;i+=50){const ids=by[c].slice(i,i+50);
+    const rows=await sbFetch(`/rest/v1/records?select=id,data,deleted&coll=eq.${c}&id=in.(${ids.map(x=>'"'+String(x).replace(/"/g,'')+'"').join(',')})`);
+    for(const sr of rows||[]){const k=c+'/'+sr.id,r=CL.pending[k];if(!r||sr.deleted)continue;const sh=h32(JSON.stringify(sr.data));if(sh===CL.synced[k])continue;
+      const m=merge3(JSON.parse(CL.base[k]),r.data,sr.data);r.data=m;r._h=h32(JSON.stringify(m));const arr=S[c]||[],j=arr.findIndex(x=>x.id===sr.id);if(j>=0){arr[j]=m;fixed=true}}}
+  if(fixed){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(ui.sheet||ui.confirm)CL.dirty=true;else render()}}
 async function clFlush(){if(CL.busy||!CL.ses)return;const keys=Object.keys(CL.pending);if(!keys.length)return;CL.busy=true;
+  try{await clMerge(keys)}catch(e){if(e.offline){CL.busy=false;setTimeout(clFlush,15000);return}}
   const send=async ks=>{const body=ks.map(k=>{const r=CL.pending[k];return{coll:r.coll,id:r.id,dept:r.dept,data:r.data,deleted:!!r.deleted}});
     await sbFetch('/rest/v1/records?on_conflict=coll,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body});
-    for(const k of ks){const r=CL.pending[k];if(!r)continue;if(r.deleted)delete CL.synced[k];else CL.synced[k]=r._h;delete CL.pending[k]}};
+    for(const k of ks){const r=CL.pending[k];if(!r)continue;if(r.deleted){delete CL.synced[k];delete CL.base[k]}else{CL.synced[k]=r._h;CL.base[k]=JSON.stringify(r.data)}delete CL.pending[k]}};
   try{for(let i=0;i<keys.length;i+=200){const ks=keys.slice(i,i+200);
       try{await send(ks)}catch(e){if(e.offline||e.status>=500||e.status===401)throw e;
         // a row this account may not write: send one by one and drop the refused ones
@@ -987,12 +1019,22 @@ async function clPull(full){if(!CL.ses)return false;const since=full||!CL.lastTs
     if(r.coll==='log'){if(!S.log.some(l=>l.id===r.id))S.log.push(r.data);CL.synced[k]=hh;continue}
     if(!COLLS.includes(r.coll))continue;const arr=S[r.coll]||(S[r.coll]=[]);const i=arr.findIndex(x=>x.id===r.id);
     if(r.deleted){if(i>=0)arr.splice(i,1);delete CL.synced[k];continue}
-    if(i>=0)arr[i]=r.data;else arr.push(r.data);CL.synced[k]=hh;if(CL.seen)CL.seen[k]=1}
-  if(changed){S.log.sort((a,b)=>a.at<b.at?1:-1);if(S.depts)S.depts.sort((a,b)=>a.id<b.id?-1:1);S.log.length=Math.min(S.log.length,300);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+    if(i>=0)arr[i]=r.data;else arr.push(r.data);CL.synced[k]=hh;CL.base[k]=JSON.stringify(r.data);if(CL.seen)CL.seen[k]=1}
+  if(changed){S.log.sort((a,b)=>a.at<b.at?1:-1);if(S.depts)S.depts.sort((a,b)=>a.id<b.id?-1:1);S.log.length=Math.min(S.log.length,LOG_KEEP);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
   clStore();return changed}
 
 async function clProfiles(){if(!isMgr())return;try{const ps=await sbFetch('/rest/v1/profiles?select=id_no,auth_id,act_code,role,dept,kind,rec_id');CL.profiles={};for(const p of ps||[])CL.profiles[p.id_no]=p}catch(e){}}
 const accActive=a=>{const p=CL.profiles[a.idNo];return !!(p&&p.auth_id)};
+
+// trip number from the server so two people never get the same number
+async function clTripNo(p){if(!CL.ready||!CL.ses)return;try{const n=await rpc('next_trip_no');if(n&&+n!==+p.no){const old=p.no;p.no=+n;S.seq=Math.max(S.seq||1000,+n);
+    for(const l of S.log)if(l.msg===`+ ${t('trip')} ${old}`){l.msg=`+ ${t('trip')} ${n}`;break}save();if(ui.sheet||ui.confirm)CL.dirty=true;else render()}else if(n)S.seq=Math.max(S.seq||1000,+n)}catch(e){}}
+// whole activity log from the server, with filters
+async function clLog(f){let rows=[],off=0;const q=[`coll=eq.log`,`order=updated_at.desc`];if(f.from)q.push(`data->>at=gte.${f.from}`);if(f.to)q.push(`data->>at=lt.${addDays(f.to,1)}`);if(f.by)q.push(`data->>by=eq.${encodeURIComponent(f.by)}`);
+  for(;;){const part=await sbFetch(`/rest/v1/records?select=data&${q.join('&')}&limit=1000&offset=${off}`);rows=rows.concat((part||[]).map(r=>r.data));if(!part||part.length<1000||rows.length>=20000)break;off+=1000}
+  return rows.sort((a,b)=>a.at<b.at?1:-1)}
+// lock a person who left work
+function clLock(idNo){if(!CL.ready||!idNo)return;rpc('lock_account',{p_id:idNo}).then(clProfiles).then(()=>{toast(t('acc_locked'));if(!ui.sheet)render()}).catch(e=>toast(t('server_err')+' ('+e.message+')','bad'))}
 
 /* ---- photos in storage ---- */
 async function phUpload(id){const data=await photoGet(id);if(!data)return true;const b=await (await fetch(data)).blob();
@@ -1181,7 +1223,9 @@ function shrink(file){return new Promise(res=>{const fr=new FileReader();fr.onlo
 /* ---------- state ---------- */
 function save(){try{if(S&&S.drivers)trackDriverTrucks()}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('⚠ storage full','bad')}if(CL.ready)clQueue()}
 function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify(PREFS))}catch(e){}}
-function log(msg){S.log.unshift({id:uid('l'),at:nowISO(),by:SES?SES.name:'',msg});S.log.length=Math.min(S.log.length,300)}
+const LOG_KEEP=1000;
+function bkCard(){if(!isMgr())return'';let d=null;try{d=localStorage.getItem('naql-bk')}catch(e){}if(d&&daysBetween(d,today())<7)return'';return`<div class="note warn" style="margin:0">${esc(t('bk_remind'))}</div>`}
+function log(msg){S.log.unshift({id:uid('l'),at:nowISO(),by:SES?SES.name:'',msg});S.log.length=Math.min(S.log.length,LOG_KEEP)}
 const byId=(arr,id)=>(S[arr]||[]).find(x=>x.id===id);
 
 // bring data saved by older versions up to date
@@ -1501,7 +1545,7 @@ function tripForm(p){if(!guard('trips'))return;const isNew=!p;if(isNew&&!DS.clie
      const vatV=isMgr()?(v.vatMode==='none'?0:(p&&+p.vat>0?+p.vat:+S.settings.vat)):(p?p.vat:+S.settings.vat);delete v.vatMode;v.vat=vatV;
      if(isNew){const no=++S.seq;const np={id:uid('p'),no,...v,dept:(byId('trucks',v.truckId)||{}).dept||defDept(),vat:vatV,status:'new',depart:'',arrive:'',odoStart:'',odoEnd:'',expenses:[],payments:[],confirmed:null,created:today(),events:[],loadDocs:[],cargoPhotos:[],unloadDocs:[]};
        addEv(np,'created');if(np.driverId){np.status='sent';addEv(np,'sent',{n:driverName(np.driverId)})}
-       S.trips.push(np);log(`+ ${t('trip')} ${no}`);ui.stack=[{type:'trip',id:np.id}];ui.tab='trips'}
+       S.trips.push(np);log(`+ ${t('trip')} ${no}`);ui.stack=[{type:'trip',id:np.id}];ui.tab='trips';setTimeout(()=>clTripNo(np),50)}
      else{Object.assign(p,v);{const tk=byId('trucks',p.truckId);if(tk&&tk.dept)p.dept=tk.dept}if(v.driverId&&v.driverId!==prevDriver&&['new','sent','accepted'].includes(p.status)){p.status='sent';p.lastReject='';addEv(p,'sent',{n:driverName(v.driverId)})}
        if(!v.driverId&&['sent','accepted'].includes(p.status))p.status='new';log(`${t('edit_trip')} ${p.no}`)}}})}
 
@@ -1519,13 +1563,13 @@ function expenseForm(p,e){const own=isDriver()&&p.driverId===SES.id;if(!canTripE
     {k:'tyreId',l:t('tyre'),type:'select',opts:opt(tyres,x=>x.pos+' · '+x.brand),show:f=>f.type==='ex_tyre'},
     {k:'action',l:t('tyre_action'),type:'select',opts:[['repair',t('repair')],['replace',t('replace')]],show:f=>f.type==='ex_tyre',empty:false},
     {k:'desc',l:t('desc'),full:true,show:f=>f.type!=='ex_diesel'},{k:'photos',l:t('photos_n'),type:'photos',full:true,apprDel:true}],
-   onDel:()=>{if(needsAppr()){submitAppr({kind:'exp',op:'del',tripId:p.id,expId:e.id,before:{...e},dept:p.dept||null,label:`${t('trip')} #${p.no}`});return}p.expenses=p.expenses.filter(x=>x.id!==e.id)},
+   onDel:()=>{if(needsAppr()){submitAppr({kind:'exp',op:'del',tripId:p.id,expId:e.id,before:{...e},dept:p.dept||null,label:`${t('trip')} #${p.no}`});return}if(!isMgr()&&((e.photos||[]).length||e.photo))return t('exp_del_ph');p.expenses=p.expenses.filter(x=>x.id!==e.id);log(`${t('exp_del_log')}: ${t(e.type)} ${moneyT(e.amount)} · ${t('trip')} ${p.no}`)},
    onSave:v=>{v.photo=(v.photos||[])[0]||'';if(v.type==='ex_tyre'&&!v.action)v.action='repair';
      if(e&&needsAppr()){submitAppr({kind:'exp',op:'edit',tripId:p.id,expId:e.id,before:{...e},after:{...v},dept:p.dept||null,label:`${t('trip')} #${p.no}`});return}
-     if(e)Object.assign(e,v);else p.expenses.push({id:uid('e'),...v,by:SES.name});
+     const ea=e?+e.amount:null,et=e?e.type:null;if(e)Object.assign(e,v,{editedBy:SES.name,editedAt:nowISO()});else p.expenses.push({id:uid('e'),...v,by:SES.name});
      if(v.type==='ex_tyre'&&v.tyreId){const ty=byId('tyres',v.tyreId);if(ty){ty.status=v.action==='replace'?'ty_replaced':'ty_repaired';if(v.action==='replace')setTimeout(()=>toast(t('tyre_replaced_note')),2700)}}
      if(v.type==='ex_diesel'&&+v.odo){const trk=byId('trucks',p.truckId);if(trk&&+v.odo>+trk.odo)trk.odo=+v.odo}
-     log(`${t(v.type)} ${moneyT(v.amount)} · ${t('trip')} ${p.no}`)}})}
+     log(e?`${t('exp_edit_log')}: ${t(et)} ${moneyT(ea)} ← ${t(v.type)} ${moneyT(v.amount)} · ${t('trip')} ${p.no}`:`${t(v.type)} ${moneyT(v.amount)} · ${t('trip')} ${p.no}`)}})}
 
 function paymentForm(p,y){if(!guard('pay'))return;if(p.confirmed&&!isMgr())return toast(t('locked_note'),'bad');
   openForm({title:t('add_payment'),values:y?{...y,photos:phList(y)}:{photos:[],amount:Math.max(0,tripDue(p)),method:'m_transfer',date:today()},del:!!y,
@@ -1570,7 +1614,7 @@ function driverForm(x){if(!guard('fleet'))return;const isNew=!x;
     {k:'mode',l:t('exp_mode'),type:'select',opts:keyOpts(['em_trip','em_day','em_km']),empty:false},{k:'rate',l:t('exp_rate'),type:'number',min:0},
     {k:'truckId',l:t('assigned_truck'),type:'select',opts:opt(DS.trucks,x=>x.plate)},{k:'status',l:t('status'),type:'select',opts:keyOpts(['ds_active','ds_leave','ds_left']),empty:false}],
    onDel:()=>{if(S.trips.some(p=>p.driverId===x.id))return t('not_allowed');S.drivers=S.drivers.filter(y=>y.id!==x.id);if(CL.ready)rpc('delete_account',{p_id:x.idNo}).catch(()=>{});ui.stack=[]},
-   onSave:v=>{v.idNo=String(v.idNo).replace(/\D/g,'');v.phone=normPhone(v.phone);if(!idKind(v.idNo))return t('id_invalid');if(idTaken(v.idNo,x&&x.id))return t('id_taken');if(!/^05\d{8}$/.test(v.phone))return t('phone_invalid');if(isNew){const d={id:uid('d'),dept:defDept(),...v};S.drivers.push(d);showAct(d);clAccount(d,'driver');log(`+ ${t('driver')} ${v.name}`)}else{const old=x.idNo;Object.assign(x,v);clAccount(x,'driver',old!==x.idNo?old:null)}}})}
+   onSave:v=>{v.idNo=String(v.idNo).replace(/\D/g,'');v.phone=normPhone(v.phone);if(!idKind(v.idNo))return t('id_invalid');if(idTaken(v.idNo,x&&x.id))return t('id_taken');if(!/^05\d{8}$/.test(v.phone))return t('phone_invalid');if(isNew){const d={id:uid('d'),dept:defDept(),...v};S.drivers.push(d);showAct(d);clAccount(d,'driver');log(`+ ${t('driver')} ${v.name}`)}else{const old=x.idNo,wasLeft=x.status==='ds_left';Object.assign(x,v);if(!wasLeft&&v.status==='ds_left'){clAccount(x,'driver',old!==x.idNo?old:null);setTimeout(()=>clLock(x.idNo),800);log(`${t('acc_locked')}: ${x.name}`)}else if(wasLeft&&v.status!=='ds_left'){showAct(x);clAccount(x,'driver',old!==x.idNo?old:null);toast(t('acc_reopen'))}else clAccount(x,'driver',old!==x.idNo?old:null)}}})}
 
 function tyreForm(x,truckId){if(!guard('fleet'))return;
   openForm({title:x?t('tyre'):t('new_tyre'),values:x?{...x}:{truckId:truckId||'',date:today(),status:'ty_ok',odo:truckId?byId('trucks',truckId).odo:''},del:!!x,
@@ -1728,7 +1772,7 @@ V.phone=()=>{const a=accountOf(SES);return`<div class="login"><div class="brand"
   <button class="link" data-act="logout">${esc(t('logout'))}</button></div>`};
 
 /* home: one per role */
-V.home=()=>{const h=isDriver()?V.driverHome():SES.role==='dispatcher'?V.dispHome():V.finHome();const c=installCard()+pushCard();return c?h.replace('<main class="stack">','<main class="stack">'+c):h};
+V.home=()=>{const h=isDriver()?V.driverHome():SES.role==='dispatcher'?V.dispHome():V.finHome();const c=installCard()+pushCard()+bkCard();return c?h.replace('<main class="stack">','<main class="stack">'+c):h};
 // ---- help drivers install the app (one tap on Android Chrome, guide elsewhere)
 let instEvt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;if(typeof render==='function'&&SES!==undefined)try{render()}catch(x){}});
@@ -1997,7 +2041,7 @@ V.fleetRep=()=>{if(!can('reports'))return bar(t('fr_title'))+`<main class="stack
   </div><p class="muted xs noprint">${esc(t('pdf_hint'))}</p>
   <div class="row noprint"><button class="btn" data-act="print">${IC.printer}${esc(t('export_pdf'))}</button><button class="btn sec" data-act="csv-fleet">${IC.save}${esc(t('export_csv'))}</button></div></main>`};
 
-V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn(m,p=>p.truckId===id).sort((a,b)=>a.no-b.no);
+V.truckRep=id=>{if(!can('finance'))return bar(t('truck_report'))+`<main class="stack"><div class="empty">${esc(t('not_allowed'))}</div></main>`;const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn(m,p=>p.truckId===id).sort((a,b)=>a.no-b.no);
   const ms=maintIn(m,id).sort((a,b)=>a.date<b.date?-1:1),mt=sum(ms,y=>+y.cost||0),rev=sum(ps,p=>+p.price||0),ex=sum(ps,tripExp),fx=truckFixed(id,m),net=rev-ex-mt-fx;
   const km=sum(ps,tripKm),lit=sum(ps,p=>sum(p.expenses.filter(e=>e.type==='ex_diesel'),e=>e.liters||0));
   const drv=[...new Set(ps.map(p=>p.driverId&&driverName(p.driverId)).filter(Boolean))];
@@ -2028,7 +2072,7 @@ V.truckRep=id=>{const x=byId('trucks',id)||{},s=S.settings,m=ui.month,ps=tripsIn
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','opcosts',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1798013230</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1798152882</p></main>`};
 
 V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m),B=fixedBreak(m),mg=isMgr();
   const pf=apprPending().filter(a=>a.kind==='fixed').length;
@@ -2086,7 +2130,7 @@ V.costRep=()=>{if(!can('fixed'))return bar(t('cost_report'))+`<main class="stack
   </div><p class="muted xs noprint">${esc(t('pdf_hint'))}</p>
   <div class="row noprint"><button class="btn" data-act="print">${IC.printer}${esc(t('export_pdf'))}</button><button class="btn sec" data-act="csv-costs">${IC.save}${esc(t('export_csv'))}</button></div></main>`};
 
-V.reports=()=>{const m=ui.month,st=monthStats(m),ps=tripsIn(m),rt=ui.repTab;
+V.reports=()=>{if(!can('reports'))return bar(t('reports'))+`<main class="stack"><div class="empty">${esc(t('not_allowed'))}</div></main>`;const m=ui.month,st=monthStats(m),ps=tripsIn(m),rt=ui.repTab;
   const groups={truck:[DS.trucks,x=>x.plate,(x,p)=>p.truckId===x.id],driver:[DS.drivers,x=>x.name,(x,p)=>p.driverId===x.id],client:[DS.clients,x=>x.name,(x,p)=>p.clientId===x.id],route:[DS.routes,x=>x.from+' - '+x.to,(x,p)=>p.routeId===x.id]};
   const [arr,name,match]=groups[rt];
   const rows=arr.map(x=>{const q=ps.filter(p=>match(x,p));const rev=sum(q,p=>p.price),ex=sum(q,tripExp)+(rt==='truck'?truckMaint(x.id,m):0),fx=rt==='truck'?truckFixed(x.id,m):0,km=sum(q,tripKm),lit=sum(q,p=>sum(p.expenses.filter(e=>e.type==='ex_diesel'),e=>e.liters||0));
@@ -2142,7 +2186,12 @@ V.approvals=()=>{const all=apprVisible().slice().sort((a,b)=>a.at<b.at?1:-1),pen
   return bar(t('approvals'),isMgr()?t('appr_sub_mgr'):t('appr_sub_acc'))+`<main class="stack">
    ${pend.length?pend.map(card).join(''):`<div class="empty">${esc(t('appr_none'))}</div>`}
    ${done.length?sec(t('appr_history'),done.map(card).join('')):''}</main>`};
-V.activity=()=>bar(t('activity'))+`<main class="stack"><div class="list">${S.log.slice(0,150).map(l=>`<div class="item" style="cursor:default"><span class="t"><b style="white-space:normal">${esc(l.msg)}</b><span>${fdt(l.at)} · ${esc(l.by||'')}</span></span></div>`).join('')}</div></main>`;
+V.activity=()=>{const F=ui.actF||(ui.actF={by:'',from:curMonth()+'-01',to:today()});const ppl=[...new Set([...S.users.map(u=>u.name),...S.drivers.map(d=>d.name),...S.log.map(l=>l.by)].filter(Boolean))].sort();
+  const loc=S.log.filter(l=>(!F.by||l.by===F.by)&&(!F.from||l.at.slice(0,10)>=F.from)&&(!F.to||l.at.slice(0,10)<=F.to)),rows=ui.actRows||loc;
+  return bar(t('activity'))+`<main class="stack"><div class="card"><div class="row" style="gap:8px;flex-wrap:wrap"><select class="search" data-ch="act-by" style="flex:1;min-width:140px"><option value="">${esc(t('act_all'))}</option>${ppl.map(n=>`<option ${n===F.by?'selected':''}>${esc(n)}</option>`).join('')}</select>
+   <input type="date" class="search" data-ch="act-from" value="${esc(F.from)}" style="max-width:160px"><input type="date" class="search" data-ch="act-to" value="${esc(F.to)}" style="max-width:160px"></div>
+   <div class="muted small" style="margin-top:6px">${ui.actBusy?'<span class="spin" style="width:14px;height:14px;display:inline-block"></span>':esc(t('act_n',{n:rows.length}))}</div></div><div class="list">${rows.slice(0,500).map(l=>`<div class="item" style="cursor:default"><span class="t"><b style="white-space:normal">${esc(l.msg)}</b><span>${fdt(l.at)} · ${esc(l.by||'')}</span></span></div>`).join('')}</div></main>`};
+async function actLoad(){if(!CL.ready||!CL.ses){ui.actRows=null;return render()}ui.actBusy=true;render();try{ui.actRows=await clLog(ui.actF)}catch(e){ui.actRows=null;toast(e.offline?t('offline'):t('server_err'),'bad')}ui.actBusy=false;render()}
 V.settings=()=>bar(t('settings'))+`<main class="stack">
   ${sec(t('language'),`<div class="seg">${LANGS.map(l=>`<button data-act="lang" data-id="${l[0]}" aria-pressed="${LANG===l[0]}">${l[1]}</button>`).join('')}</div>`)}
   ${sec(t('theme'),`<div class="seg">${['auto','light','dark'].map(k=>`<button data-act="theme" data-id="${k}" aria-pressed="${PREFS.theme===k}">${esc(t('th_'+k))}</button>`).join('')}</div>`)}
@@ -2314,7 +2363,7 @@ const ACT={
  'stmt-pdf':()=>push('stmt',cur().id),
  'csv-client':()=>{const c=byId('clients',cur().id),ps=clientTrips(c.id,ui.cm).slice().reverse();csv(`statement-${c.name}${ui.cm?'-'+ui.cm:''}.csv`,[t('trip_no'),t('date'),t('from'),t('to'),t('price'),t('vat'),t('total_vat'),t('paid'),t('remaining'),t('due_date')],ps.map(p=>[p.no,p.loadDate,p.from,p.to,p.price,tripVat(p),tripTotal(p),tripPaid(p),Math.max(0,tripDue(p)),dueDateOf(p)]))},
  'backup':async()=>{const photos={};if(idb){const ids=[];JSON.stringify(S).replace(/"(ph_[a-z0-9]+)"/g,(m,id)=>ids.push(id));for(const id of ids)photos[id]=await photoGet(id)}
-   downloadText(`backup-${today()}.json`,JSON.stringify({app:'naql',S,photos}),'application/json');toast(t('backup_done'))},
+   downloadText(`backup-${today()}.json`,JSON.stringify({app:'naql',S,photos}),'application/json');try{localStorage.setItem('naql-bk',today())}catch(e){}toast(t('backup_done'));render()},
  'reset':()=>{if(!guard('*'))return;ui.confirm={msg:t('wipe_data'),sub:t('wipe_confirm'),ok:t('wipe_data'),fn:()=>{S=emptyState(S.settings,S.users);clearPhotos();log(t('wipe_data'));ui.stack=[];ui.tab='home'}};render()},
  'photo-view':(id,el)=>{const row=el&&el.closest('.thumbs'),L=row?[...row.querySelectorAll('[data-ph]')].map(x=>x.dataset.ph):[id];lbOpen(L,Math.max(0,L.indexOf(id)))},
  'ph-one':id=>lbOpen([id],0),
@@ -2336,13 +2385,17 @@ document.addEventListener('change',async e=>{const el=e.target;
   if(el.dataset.ch==='tm'){ui.tm=el.value;render();return}
   if(el.dataset.ch==='cm'){ui.cm=el.value;render();return}
   if(el.dataset.ch==='month'){if(el.value){ui.month=el.value;render()}return}
+  if(el.dataset.ch&&el.dataset.ch.startsWith('act-')){const F=ui.actF||(ui.actF={});F[el.dataset.ch.slice(4)]=el.value;actLoad();return}
   if(el.dataset.photos){const files=[...(el.files||[])];if(!files.length)return;if(!idb)await idbOpen();const k=el.dataset.photos;ui.form[k]=Array.isArray(ui.form[k])?ui.form[k]:[];
     for(const file of files){const data=await shrink(file);if(!data)continue;const id='ph_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await photoPut(id,data);photoCache[id]=data;if(CL.ses)phQueue(id);ui.form[k].push(id)}
     delete ui.errs[k];renderSheet();return}
   if(el.dataset.photo){const file=el.files&&el.files[0];if(!file)return;const data=await shrink(file);if(!data)return;const id='ph_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     if(!idb)await idbOpen();await photoPut(id,data);photoCache[id]=data;if(CL.ses)phQueue(id);ui.form[el.dataset.photo]=id;renderSheet();return}
-  if(el.hasAttribute('data-restore')){const file=el.files&&el.files[0];if(!file)return;try{const j=JSON.parse(await file.text());if(j.app!=='naql'||!j.S||!j.S.trips)throw 0;
-    S=j.S;migrate();save();if(j.photos)for(const id in j.photos)if(j.photos[id])await photoPut(id,j.photos[id]);toast(t('import_done'));render()}catch(x){toast(t('import_bad'),'bad')}}});
+  if(el.hasAttribute('data-restore')){const file=el.files&&el.files[0];el.value='';if(!file)return;let j;try{j=JSON.parse(await file.text());if(j.app!=='naql'||!j.S||!j.S.trips)throw 0}catch(x){return toast(t('import_bad'),'bad')}
+    const cloud=CL.on&&CL.ready;ui.confirm={msg:t('restore_q'),sub:t(cloud?'restore_cloud_sub':'restore_local_sub'),ok:t('import_backup'),kind:cloud?'good':'bad',fn:async()=>{
+      if(j.photos)for(const id in j.photos)if(j.photos[id]){await photoPut(id,j.photos[id]);if(cloud)phQueue(id)}
+      if(cloud){let n=0;for(const c of COLLS){const have=new Set((S[c]||[]).map(x=>x.id));for(const x of (j.S[c]||[]))if(x&&x.id&&!have.has(x.id)){(S[c]=S[c]||[]).push(x);n++}}save();toast(t('restore_added',{n}))}
+      else{S=j.S;migrate();save();toast(t('import_done'))}render()}};render()}});
 
 /* ---------- boot ---------- */
 clRestore();load();if(CL.on&&!CL.ses)SES=null;CL.ready=!!(CL.ses&&SES&&CL.lastTs);
