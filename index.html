@@ -906,6 +906,7 @@ maint_short|صيانة|Maint.
 rep_net|الصافي|Net
 rep_text|نص التقرير (تقدر تعدّل عليه)|Report text (editable)
 share|مشاركة|Share
+sv_rejected|ما انحفظ على السيرفر، بلّغ المدير|Not saved on the server — tell the manager
 vat_l|الضريبة على الفاتورة|VAT on invoice
 vat_in|بضريبة {n}%|With VAT {n}%
 vat_out|بدون ضريبة|No VAT
@@ -1057,11 +1058,27 @@ async function clMerge(keys){const by={};for(const k of keys){const r=CL.pending
     for(const sr of rows||[]){const k=c+'/'+sr.id,r=CL.pending[k];if(!r||sr.deleted)continue;const sh=h32(JSON.stringify(sr.data));if(sh===CL.synced[k])continue;
       const m=merge3(JSON.parse(CL.base[k]),r.data,sr.data);r.data=m;r._h=h32(JSON.stringify(m));const arr=S[c]||[],j=arr.findIndex(x=>x.id===sr.id);if(j>=0){arr[j]=m;fixed=true}}}
   if(fixed){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(ui.sheet||ui.confirm)CL.dirty=true;else render()}}
+// after every save: read it back from the server. If the server did not keep it, the phone shows the server's copy and the manager sees it in the activity log
+const canon=x=>Array.isArray(x)?'['+x.map(canon).join(',')+']':x&&typeof x==='object'?'{'+Object.keys(x).filter(k=>x[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(x[k])).join(',')+'}':JSON.stringify(x===undefined?null:x);
+const VERIFY=['trips','trucks','drivers','maint','fixed','fuel','clients','routes','tyres','driverTx','approvals','users','depts'];
+async function clVerify(sent){const by={};for(const r of sent)if(VERIFY.includes(r.coll))(by[r.coll]=by[r.coll]||[]).push(r);
+  const bad=[];for(const c in by)for(let i=0;i<by[c].length;i+=50){const grp=by[c].slice(i,i+50);
+    const rows=await sbFetch(`/rest/v1/records?select=id,data,deleted&coll=eq.${c}&id=in.(${grp.map(r=>'"'+String(r.id).replace(/"/g,'')+'"').join(',')})`)||[];const m=new Map(rows.map(x=>[x.id,x]));
+    for(const r of grp){const sr=m.get(r.id);const ok=sr?(!!sr.deleted===!!r.deleted&&(r.deleted||canon(sr.data)===canon(r.data))):false;if(ok)continue;
+      bad.push({c,id:r.id,r});const k=c+'/'+r.id,arr=S[c]||[],j=arr.findIndex(x=>x.id===r.id);
+      if(sr&&!sr.deleted){if(j>=0)arr[j]=sr.data;else arr.push(sr.data);CL.synced[k]=h32(JSON.stringify(sr.data));CL.base[k]=JSON.stringify(sr.data)}
+      else if(!sr&&j>=0){arr.splice(j,1);delete CL.synced[k];delete CL.base[k]}}}
+  if(!bad.length)return;
+  const lbl=b=>b.c==='trips'?t('trip')+' #'+(b.r.data&&b.r.data.no||''):b.c==='trucks'?t('truck')+' '+((b.r.data&&b.r.data.plate)||''):t(b.c)||b.c;
+  const msg='⚠️ '+t('sv_rejected')+': '+bad.slice(0,4).map(lbl).join('، ')+(bad.length>4?' …':'');
+  log(msg);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clStore();clQueue();toast(msg,'bad');if(ui.sheet||ui.confirm)CL.dirty=true;else render()}
 async function clFlush(){if(CL.busy||!CL.ses)return;const keys=Object.keys(CL.pending);if(!keys.length)return;CL.busy=true;
   try{await clMerge(keys)}catch(e){if(e.offline){CL.busy=false;setTimeout(clFlush,15000);return}}
   const send=async ks=>{const body=ks.map(k=>{const r=CL.pending[k];return{coll:r.coll,id:r.id,dept:r.dept,data:r.data,deleted:!!r.deleted}});
     await sbFetch('/rest/v1/records?on_conflict=coll,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body});
-    for(const k of ks){const r=CL.pending[k];if(!r)continue;if(r.deleted){delete CL.synced[k];delete CL.base[k]}else{CL.synced[k]=r._h;CL.base[k]=JSON.stringify(r.data)}delete CL.pending[k]}};
+    const sent=ks.map(k=>CL.pending[k]).filter(Boolean);
+    for(const k of ks){const r=CL.pending[k];if(!r)continue;if(r.deleted){delete CL.synced[k];delete CL.base[k]}else{CL.synced[k]=r._h;CL.base[k]=JSON.stringify(r.data)}delete CL.pending[k]}
+    try{await clVerify(sent)}catch(e){}};
   try{for(let i=0;i<keys.length;i+=200){const ks=keys.slice(i,i+200);
       try{await send(ks)}catch(e){if(e.offline||e.status>=500||e.status===401)throw e;
         // a row this account may not write: send one by one and drop the refused ones
@@ -1113,10 +1130,26 @@ async function phDownload(id){try{const r=await sbFetch('/storage/v1/object/auth
   const data=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>res(null);fr.readAsDataURL(b)});if(data)await photoPut(id,data);return data}catch(e){return null}}
 
 /* ---- session start ---- */
+// one-time repair: changes saved on this phone between 25 and 26 Dec 2026 that the server did not keep (fixed on the server side)
+const RP_KEY='naql-rp1';
+async function clRepair(){try{if(localStorage.getItem(RP_KEY))return}catch(e){return}
+  const rank=st=>({new:0,sent:1,accepted:1,onroad:2,delivered:3}[st]??-1),seen=CL.lastTs?new Date(CL.lastTs).getTime():0,PROG=['status','depart','arrive','odoStart','odoEnd'];
+  const uni=(sv,lv)=>{if(!Array.isArray(sv)||!Array.isArray(lv))return sv;const key=x=>x&&typeof x==='object'?(x.id?'#'+x.id:JSON.stringify(x)):String(x);const have=new Set(sv.map(key));return [...sv,...lv.filter(x=>!have.has(key(x)))]};
+  let n=0;for(const c of ['trips','trucks','drivers']){let rows=[],off=0;
+    for(;;){const part=await sbFetch(`/rest/v1/records?select=id,data,deleted,updated_at&coll=eq.${c}&updated_at=gte.2026-12-24T20:00:00Z&order=id&limit=1000&offset=${off}`)||[];rows=rows.concat(part);if(part.length<1000)break;off+=1000}
+    const srv=new Map(rows.map(r=>[r.id,r]));
+    for(const x of S[c]||[]){const sr=srv.get(x.id);if(!sr||sr.deleted)continue;const sd=sr.data,ld=clean(c,x);if(JSON.stringify(sd)===JSON.stringify(ld))continue;
+      let out;if(new Date(sr.updated_at).getTime()<=seen)out=ld;   // this phone already had the server copy: what differs is this phone's own unsaved edit
+      else{out={...sd};for(const k of Object.keys(ld))if(Array.isArray(ld[k]))out[k]=uni(sd[k],ld[k]);else if(!(k in sd))out[k]=ld[k];
+        if(c==='trips'&&rank(ld.status)>rank(sd.status))for(const k of PROG)if(k in ld)out[k]=ld[k]}
+      if(JSON.stringify(out)===JSON.stringify(sd))continue;const i=S[c].findIndex(y=>y.id===x.id);if(i>=0)S[c][i]=out;
+      const k=c+'/'+x.id;CL.pending[k]={coll:c,id:x.id,dept:out.dept||null,data:out,deleted:false,_h:h32(JSON.stringify(out))};CL.base[k]=JSON.stringify(sd);CL.synced[k]=h32(JSON.stringify(sd));n++}}
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clStore();try{localStorage.setItem(RP_KEY,'1')}catch(e){}
+  if(n)await clFlush()}
 async function clStart(){CL.loading=true;render();
   try{const me=await sbFetch('/rest/v1/profiles?select=*&auth_id=eq.'+CL.ses.uid);const p=me&&me[0];
     if(!p){sbSignOut();SES=null;CL.loading=false;toast(t('acc_not_linked'),'bad');return render()}
-    const full=!CL.ready||!CL.lastTs;CL.ready=true;await clPull(full);
+    const full=!CL.ready||!CL.lastTs;if(!full&&p.role!=='manager')try{await clRepair()}catch(e){}CL.ready=true;await clPull(full);
     const a=(p.role==='driver'?S.drivers:S.users).find(x=>x.id===p.rec_id);
     SES={id:p.rec_id,name:(a&&a.name)||p.name||'',role:p.role};try{localStorage.setItem(SES_KEY,JSON.stringify(SES))}catch(e){}
     migrate();await clProfiles();CL.loading=false;ui.tab='home';ui.stack=[];render();clQueue();phFlush();pushEnsure()}
@@ -2232,7 +2265,7 @@ V.truckRep=id=>{if(!can('finance'))return bar(t('truck_report'))+`<main class="s
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','opcosts',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1798213772</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1798279559</p></main>`};
 
 V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m),B=fixedBreak(m),mg=isMgr();
   const pf=apprPending().filter(a=>a.kind==='fixed').length;
