@@ -906,6 +906,7 @@ maint_short|صيانة|Maint.
 rep_net|الصافي|Net
 rep_text|نص التقرير (تقدر تعدّل عليه)|Report text (editable)
 share|مشاركة|Share
+trip_ph_edit|تعديل صور الرحلة|Edit trip photos
 sv_rejected|ما انحفظ على السيرفر، بلّغ المدير|Not saved on the server — tell the manager
 vat_l|الضريبة على الفاتورة|VAT on invoice
 vat_in|بضريبة {n}%|With VAT {n}%
@@ -2000,7 +2001,7 @@ V.trip=id=>{const p=byId('trips',id);if(!p)return gone();const drv=isDriver();if
    ${p.lastReject&&p.status==='new'&&!drv?`<div class="note bad">${esc(t('ev_rejected',{r:p.lastReject}))}</div>`:''}
    ${actions.length?`<div class="row">${actions.join('')}</div>`:''}</div>
 
-  ${sec(t('tracking'),timeline(p)+`${photoRow(t('docs_photos'),p.loadDocs)}${photoRow(t('cargo_photos'),p.cargoPhotos)}${photoRow(t('unload_photos'),p.unloadDocs)}${p.pod?photoRow(t('pod'),[p.pod]):''}`)}
+  ${sec(t('tracking'),timeline(p)+`${photoRow(t('docs_photos'),p.loadDocs)}${photoRow(t('cargo_photos'),p.cargoPhotos)}${photoRow(t('unload_photos'),p.unloadDocs)}${p.pod?photoRow(t('pod'),[p.pod]):''}${isMgr()&&[...(p.loadDocs||[]),...(p.cargoPhotos||[]),...(p.unloadDocs||[])].length?`<button class="btn sec sm" data-act="trip-photos" data-id="${p.id}">📷 ${esc(t('trip_ph_edit'))}</button>`:''}`)}
 
   ${can('finance')?`<div class="card sum"><div class="spread"><span>${esc(t('price'))}</span><b>${money(p.price)}</b></div>
    <div class="spread muted"><span>− ${esc(t('var_costs'))}</span><span>${money(exp)}</span></div>
@@ -2265,7 +2266,7 @@ V.truckRep=id=>{if(!can('finance'))return bar(t('truck_report'))+`<main class="s
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','opcosts',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1798279559</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1798301015</p></main>`};
 
 V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m),B=fixedBreak(m),mg=isMgr();
   const pf=apprPending().filter(a=>a.kind==='fixed').length;
@@ -2503,6 +2504,11 @@ const ACT={
    navigator.geolocation.getCurrentPosition(pos=>{if(!ui.sheet)return;ui.form[k]=`https://maps.google.com/?q=${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`;delete ui.errs[k];renderSheet();toast(t('saved'))},()=>toast(t('loc_denied'),'bad'),{enableHighAccuracy:true,timeout:15000})},
  'loc-add':()=>{const p=byId('trips',cur().id);if(!p)return;const own=isDriver()&&p.driverId===SES.id;if(!can('trips')&&!own)return toast(t('not_allowed'),'bad');
    openForm({title:t('add_unload_loc'),values:{unloadLoc:''},fields:[{k:'unloadLoc',l:t('unload_loc'),type:'loc',req:true}],onSave:v=>{p.unloadLoc=v.unloadLoc;log(`${t('unload_loc')} · ${t('trip')} ${p.no}`)}})},
+ 'trip-photos':id=>{const p=byId('trips',id);if(!p||!isMgr())return;
+   openForm({title:t('trip_ph_edit')+' · #'+p.no,values:{loadDocs:[...(p.loadDocs||[])],cargoPhotos:[...(p.cargoPhotos||[])],unloadDocs:[...(p.unloadDocs||[])]},noFocus:true,
+    fields:[{k:'loadDocs',l:t('docs_photos'),type:'photos',full:true},{k:'cargoPhotos',l:t('cargo_photos'),type:'photos',full:true},{k:'unloadDocs',l:t('unload_photos'),type:'photos',full:true}],
+    onSave:v=>{const n=k=>(p[k]||[]).length;const before=[n('loadDocs'),n('cargoPhotos'),n('unloadDocs')].join('/');Object.assign(p,{loadDocs:v.loadDocs,cargoPhotos:v.cargoPhotos,unloadDocs:v.unloadDocs});
+     log(`${t('trip_ph_edit')} · ${t('trip')} ${p.no}: ${before} ← ${[n('loadDocs'),n('cargoPhotos'),n('unloadDocs')].join('/')}`)}})},
  'arrive-edit':id=>{const p=byId('trips',id);if(!p||!isMgr())return;openForm({title:t('unload_dt')+' · #'+p.no,values:{a:(p.arrive||nowISO()).slice(0,16)},fields:[{k:'a',l:t('unload_dt'),type:'datetime-local',req:true,full:true}],
    onSave:v=>{const at=String(v.a).slice(0,16);if(at>nowISO()||(p.depart&&at<p.depart))return t('unload_dt_bad');const old=p.arrive;p.arrive=at;const e=(p.events||[]).filter(x=>x.type==='unloaded').pop();if(e)e.at=at;log(`${t('unload_dt')}: ${fdt(old)} ← ${fdt(at)} · ${t('trip')} ${p.no}`)}})},
  'drv-do':(id,el)=>{const p=byId('trips',id);if(p)driverAction(p,el.dataset.type)},
