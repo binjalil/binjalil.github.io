@@ -517,6 +517,10 @@ fuel_pay_card|💳 شريحة الديزل|💳 Fuel card|💳 ڈیزل کارڈ
 fuel_pay_cash|💵 كاش|💵 Cash|💵 نقد|💵 नकद|💵 নগদ
 fuel_topup|شحن رصيد|Top up|||
 fuel_balance|الرصيد الحالي|Current balance|||
+fuel_balance_total|إجمالي رصيد الشرائح (كل الأقسام)|Total card balance (all departments)|کل بیلنس|कुल बैलेंस|মোট ব্যালেন্স
+fuel_by_dept|رصيد كل قسم|Balance by department|شعبہ وار بیلنس|विभागवार बैलेंस|বিভাগভিত্তিক ব্যালেন্স
+fuel_nodept|شحن بدون قسم|No department|بغیر شعبہ|बिना विभाग|বিভাগ ছাড়া
+fuel_nodept_n|فيه {n} شحنة قديمة بدون قسم بمجموع {a}. افتح كل وحدة من الكشف تحت وحدد قسمها عشان ينضبط رصيد كل قسم.|{n} old top-ups ({a}) have no department. Open each one below and pick its department.|{n} پرانے ریچارج بغیر شعبہ|{n} पुराने टॉप-अप बिना विभाग|{n}টি পুরনো টপ-আপ বিভাগ ছাড়া
 fuel_low|منخفض|Low|||
 fuel_low_l|تنبيه إذا قل الرصيد عن|Alert when balance is below|||
 fuel_low_set|التنبيه تحت {a}|Alert below {a}|||
@@ -1499,9 +1503,13 @@ const idleDrivers=(m,dp)=>{if(dp===undefined)dp=curD();return(S.drivers||[]).fil
 // fixed costs are charged as the full monthly amount (owner's choice)
 const monthFactor=m=>1;
 // ---- fuel card account: top-ups add to one shared balance, diesel paid by card is taken from it
-const fuelFills=()=>{const r=[];for(const p of S.trips)for(const e of p.expenses||[])if(e.type==='ex_diesel'&&e.pay==='card')r.push({id:e.id,kind:'fill',date:e.date,amount:+e.amount||0,liters:e.liters,tripId:p.id,tripNo:p.no,truckId:p.truckId,by:e.by});return r};
-const fuelTops=()=>(S.fuel||[]).filter(f=>f.kind==='topup');
-const fuelBal=()=>r2(sum(fuelTops(),f=>+f.amount||0)-sum(fuelFills(),f=>f.amount));
+// each department has its own top-ups and balance; top-ups saved before this split have no department and show only to the owner until he picks one
+const fuelIn=(x,d)=>{const sc=d===undefined?scope():d,xd=x.dept||'';return sc==='all'?(xd?inMine(xd):isOwner()):xd===sc};
+const fuelFills=d=>{const r=[];for(const p of S.trips){const pd=p.dept||depts()[0].id;if(!fuelIn({dept:pd},d))continue;for(const e of p.expenses||[])if(e.type==='ex_diesel'&&e.pay==='card')r.push({id:e.id,kind:'fill',date:e.date,amount:+e.amount||0,liters:e.liters,tripId:p.id,tripNo:p.no,truckId:p.truckId,by:e.by,dept:pd})}return r};
+const fuelTops=d=>(S.fuel||[]).filter(f=>f.kind==='topup'&&fuelIn(f,d));
+const fuelBal=d=>r2(sum(fuelTops(d),f=>+f.amount||0)-sum(fuelFills(d),f=>f.amount));
+const fuelSplit=()=>scope()==='all'&&myDepts().length>1;
+const fuelNoDept=()=>isOwner()?(S.fuel||[]).filter(f=>f.kind==='topup'&&!f.dept):[];
 const fuelOn=()=>(S.fuel||[]).length>0||DS.trucks.some(x=>x.fuelCard==='yes');
 // a fixed cost is either for one month, or repeats every month from its start month (until an optional end month)
 // costs belong to one department; d===undefined → the department being viewed, null → every department
@@ -1537,7 +1545,7 @@ function monthStats(m){const ps=tripsIn(m);const rev=sum(ps,p=>p.price),vexp=sum
 
 /* ---------- alerts ---------- */
 function alerts(){const out=[],T0=today(),lim=+S.settings.alertDays||30;
-  if(can('pay')&&fuelOn()){const b=fuelBal(),lo=+S.settings.fuelLow||0;if(b<=lo)out.push({lvl:'bad',txt:t('al_fuel_low',{a:moneyT(b)}),go:['fuel',''],sort:-50})}
+  if(can('pay')&&fuelOn()){const lo=+S.settings.fuelLow||0;for(const d of (fuelSplit()?myDepts():[null])){const b=fuelBal(d?d.id:undefined);if(b<=lo)out.push({lvl:'bad',txt:t('al_fuel_low',{a:moneyT(b)})+(d?' · '+d.name:''),go:['fuel',''],sort:-50})}}
   const docTxt=d=>{const n=daysBetween(T0,d);return n<0?t('expired'):t('expires_in',{n})};
   for(const trk of DS.trucks){if(trk.status==='ts_stopped')continue;
     for(const k of ['istimara','insurance','inspection','opcard']){const d=trk.docs&&trk.docs[k];if(d&&daysBetween(T0,d)<=lim)out.push({lvl:daysBetween(T0,d)<0?'bad':'warn',txt:t('al_doc',{doc:t(k),p:trk.plate,d:docTxt(d)}),go:['truck',trk.id],sort:daysBetween(T0,d)})}
@@ -2279,7 +2287,7 @@ V.truckRep=id=>{if(!can('finance'))return bar(t('truck_report'))+`<main class="s
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','opcosts',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1798644101</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1798661757</p></main>`};
 
 V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m),B=fixedBreak(m),mg=isMgr();
   const pf=apprPending().filter(a=>a.kind==='fixed').length;
@@ -2355,30 +2363,35 @@ V.reports=()=>{if(!can('reports'))return bar(t('reports'))+`<main class="stack">
 
 V.alerts=()=>{const al=alerts();return bar(t('alerts'),String(al.length))+`<main class="stack"><div class="card">${al.length?al.map(a=>`<div class="alert ${a.lvl}" role="button" tabindex="0" data-act="open" data-type="${a.go[0]}" data-id="${a.go[1]}" style="cursor:pointer">${IC.alert}<span class="grow">${esc(a.txt)}</span></div>`).join(''):`<div class="muted">${esc(t('no_alerts'))}</div>`}</div></main>`};
 V.users=()=>bar(t('users'))+`<main class="stack"><div class="list">${S.users.map(u=>`<button class="item" data-act="user-edit" data-id="${u.id}"><span class="av">${esc(u.name.trim()[0]||'?')}</span><span class="t"><b>${esc(u.name)}</b><span>${esc(t('role_'+u.role))}</span></span></button>`).join('')}</div><button class="btn sec" data-act="user-new">${IC.plus}${esc(t('new_user'))}</button></main>`;
-function fuelHomeCard(){if(!can('pay')||!fuelOn())return'';const b=fuelBal(),low=b<=(+S.settings.fuelLow||0);
+function fuelHomeCard(){if(!can('pay')||!fuelOn())return'';const b=fuelBal(),lo=+S.settings.fuelLow||0,low=fuelSplit()?myDepts().some(d=>fuelBal(d.id)<=lo):b<=lo;
   return`<div class="list"${low?' style="border:2px solid var(--bad)"':''}><button class="item" data-act="push" data-type="fuel"><span class="ic"${low?' style="background:var(--bad-soft);color:var(--bad)"':''}>${IC.fuel}</span><span class="t"><b>💳 ${esc(t('fuel_cards'))}${low?' · '+esc(t('fuel_low')):''}</b><span>${esc(t('fuel_balance'))}</span></span><b class="num" style="${low?'color:var(--bad)':''}">${money(b)}</b></button></div>`}
-V.fuel=()=>{const m=ui.month,b=fuelBal(),lo=+S.settings.fuelLow||0;
+V.fuel=()=>{const m=ui.month,b=fuelBal(),lo=+S.settings.fuelLow||0,split=fuelSplit(),nod=fuelNoDept();
   const all=[...fuelTops().map(f=>({...f,kind:'topup',amount:+f.amount||0})),...fuelFills()].sort((x,y)=>(x.date||'')<(y.date||'')?-1:(x.date||'')>(y.date||'')?1:(x.kind==='topup'?-1:1));
   let run=0;for(const x of all){run=r2(run+(x.kind==='topup'?x.amount:-x.amount));x.bal=run}
   const inM=all.filter(x=>inP(x.date,m)).reverse();
   const tops=sum(inM.filter(x=>x.kind==='topup'),x=>x.amount),fills=sum(inM.filter(x=>x.kind==='fill'),x=>x.amount);
   const byTruck=DS.trucks.filter(x=>x.fuelCard==='yes'||inM.some(f=>f.truckId===x.id)).map(x=>[x.plate,sum(inM.filter(f=>f.kind==='fill'&&f.truckId===x.id),f=>f.amount)]);
   const pend=apprPending().filter(a=>a.kind==='fuel').length;
-  const row=x=>x.kind==='topup'?`<button class="item" data-act="fuel-edit" data-id="${x.id}"><span class="ic" style="background:var(--good-soft);color:var(--good)">${IC.plus}</span><span class="t"><b>${esc(t('fuel_topup'))}</b><span>${fdate(x.date)}${x.ref?' · '+esc(x.ref):''}${x.note?' · '+esc(x.note):''}${x.by?' · '+esc(x.by):''}</span></span><span class="e"><b class="num" style="color:var(--good)">+${money(x.amount)}</b><span class="muted xs num">${esc(t('fuel_bal_after'))} ${money(x.bal)}</span></span></button>`
-   :`<button class="item" data-act="open" data-type="trip" data-id="${x.tripId}"><span class="ic">${IC.fuel}</span><span class="t"><b>${esc(plateOf(x.truckId)||'—')}</b><span>${esc(t('trip'))} #${x.tripNo} · ${fdate(x.date)}${x.liters?` · <span class="num">${nf(x.liters,0)}</span> ${t('liters')}`:''}${x.by?' · '+esc(x.by):''}</span></span><span class="e"><b class="num" style="color:var(--bad)">−${money(x.amount)}</b><span class="muted xs num">${esc(t('fuel_bal_after'))} ${money(x.bal)}</span></span></button>`;
+  const row=x=>x.kind==='topup'?`<button class="item" data-act="fuel-edit" data-id="${x.id}"><span class="ic" style="background:var(--good-soft);color:var(--good)">${IC.plus}</span><span class="t"><b>${esc(t('fuel_topup'))}</b><span>${split?(x.dept?esc(deptName(x.dept)):`<span class="negv">${esc(t('fuel_nodept'))}</span>`)+' · ':''}${fdate(x.date)}${x.ref?' · '+esc(x.ref):''}${x.note?' · '+esc(x.note):''}${x.by?' · '+esc(x.by):''}</span></span><span class="e"><b class="num" style="color:var(--good)">+${money(x.amount)}</b><span class="muted xs num">${esc(t('fuel_bal_after'))} ${money(x.bal)}</span></span></button>`
+   :`<button class="item" data-act="open" data-type="trip" data-id="${x.tripId}"><span class="ic">${IC.fuel}</span><span class="t"><b>${esc(plateOf(x.truckId)||'—')}</b><span>${split?esc(deptName(x.dept))+' · ':''}${esc(t('trip'))} #${x.tripNo} · ${fdate(x.date)}${x.liters?` · <span class="num">${nf(x.liters,0)}</span> ${t('liters')}`:''}${x.by?' · '+esc(x.by):''}</span></span><span class="e"><b class="num" style="color:var(--bad)">−${money(x.amount)}</b><span class="muted xs num">${esc(t('fuel_bal_after'))} ${money(x.bal)}</span></span></button>`;
   return bar(t('fuel_cards'),fmonth(m))+`<main class="stack">${pend?`<button class="note warn" data-act="push" data-type="approvals" style="border:0;text-align:start;cursor:pointer">⏳ ${esc(t('appr_fuel_n',{n:pend}))}</button>`:''}
-   <div class="kpis"><div class="kpi hero" ${b<=lo?'style="background:var(--bad)"':''}><div class="l">${esc(t('fuel_balance'))}${b<=lo?' · '+esc(t('fuel_low')):''}</div><div class="v">${money(b)}</div></div></div>
-   <div class="row"><button class="btn good" data-act="fuel-new">${IC.plus}${esc(t('fuel_topup'))}</button>${isMgr()?`<button class="btn ghost sm" data-act="fuel-low">${esc(t('fuel_low_set',{a:moneyT(lo)}))}</button>`:''}</div>
+   ${nod.length?`<div class="note warn">⚠️ ${esc(t('fuel_nodept_n',{n:nod.length,a:moneyT(sum(nod,f=>+f.amount||0))}))}</div>`:''}
+   <div class="kpis"><div class="kpi hero" ${!split&&b<=lo?'style="background:var(--bad)"':''}><div class="l">${esc(split?t('fuel_balance_total'):t('fuel_balance'))}${!split&&b<=lo?' · '+esc(t('fuel_low')):''}</div><div class="v">${money(b)}</div></div></div>
+   ${split?sec(t('fuel_by_dept'),`<div class="card stack" style="gap:8px">${myDepts().map(d=>{const db=fuelBal(d.id),mt=sum(fuelTops(d.id).filter(x=>inP(x.date,m)),x=>+x.amount||0),mf=sum(fuelFills(d.id).filter(x=>inP(x.date,m)),x=>x.amount);
+     return`<div class="spread small"><span><b>${esc(d.name)}</b><br><span class="muted xs">${esc(t('fuel_tops_m'))} <span class="num" style="color:var(--good)">${money(mt)}</span> · ${esc(t('fuel_fills_m'))} <span class="num" style="color:var(--bad)">${money(mf)}</span></span></span><b class="num" style="${db<=lo?'color:var(--bad)':''}">${money(db)}</b></div>`}).join('')}
+     ${nod.length?`<div class="spread small"><span class="negv">${esc(t('fuel_nodept'))}</span><b class="num">${money(sum(nod,f=>+f.amount||0))}</b></div>`:''}
+     <div class="spread" style="border-top:1px solid var(--line);padding-top:8px"><b>${esc(t('total'))}</b><b class="num">${money(b)}</b></div></div>`):''}
+   <div class="row"><button class="btn good" data-act="fuel-new">${IC.plus}${esc(t('fuel_topup'))}</button>${isOwner()?`<button class="btn ghost sm" data-act="fuel-low">${esc(t('fuel_low_set',{a:moneyT(lo)}))}</button>`:''}</div>
    ${periodCtl(m)}
    <div class="kpis"><div class="kpi"><div class="l">${esc(t('fuel_tops_m'))}</div><div class="v num" style="color:var(--good)">${money(tops)}</div></div><div class="kpi"><div class="l">${esc(t('fuel_fills_m'))}</div><div class="v num" style="color:var(--bad)">${money(fills)}</div></div></div>
    ${byTruck.length?sec(t('fuel_by_truck'),`<div class="card stack" style="gap:6px">${byTruck.map(([pl,a])=>`<div class="spread small"><span>${esc(pl)}</span><b class="num">${money(a)}</b></div>`).join('')}</div>`):''}
    ${sec(t('fuel_statement'),inM.length?`<div class="list">${inM.map(row).join('')}</div>`:emptyBox())}
    <p class="muted xs">${esc(t('fuel_note'))}</p></main>`};
 function fuelForm(x){if(!can('pay'))return;
-  openForm({title:t('fuel_topup'),values:x?{...x}:{date:today()},del:!!x,
-   fields:[{k:'amount',l:t('amount')+' ('+t('sar')+')',type:'number',req:true,min:0},{k:'date',l:t('date'),type:'date',req:true},{k:'ref',l:t('ref')},{k:'note',l:t('notes'),full:true}],
+  openForm({title:t('fuel_topup'),values:x?{...x,dept:x.dept||''}:{date:today(),dept:defDept()},del:!!x,
+   fields:[...(scope()==='all'?[{k:'dept',l:t('dept'),type:'select',opts:myDepts().map(d=>[d.id,d.name]),req:true,full:true}]:[]),{k:'amount',l:t('amount')+' ('+t('sar')+')',type:'number',req:true,min:0},{k:'date',l:t('date'),type:'date',req:true},{k:'ref',l:t('ref')},{k:'note',l:t('notes'),full:true}],
    onDel:()=>{if(needsAppr()){submitAppr({kind:'fuel',op:'del',fuelId:x.id,before:{...x},label:t('fuel_topup')});return}S.fuel=S.fuel.filter(y=>y.id!==x.id);log(`${t('delete')} ${t('fuel_topup')} ${moneyT(x.amount)}`)},
-   onSave:v=>{if(needsAppr()){if(x)submitAppr({kind:'fuel',op:'edit',fuelId:x.id,before:{...x},after:{...v},label:t('fuel_topup')});else submitAppr({kind:'fuel',op:'add',after:{id:uid('fu'),kind:'topup',...v,by:SES.name},label:t('fuel_topup')});return}
+   onSave:v=>{if(!v.dept)v.dept=(x&&x.dept)||defDept();if(needsAppr()){if(x)submitAppr({kind:'fuel',op:'edit',fuelId:x.id,before:{...x},after:{...v},label:t('fuel_topup')});else submitAppr({kind:'fuel',op:'add',after:{id:uid('fu'),kind:'topup',...v,by:SES.name},label:t('fuel_topup')});return}
      if(x){log(`${t('edit')} ${t('fuel_topup')}: ${moneyT(x.amount)} ← ${moneyT(v.amount)}`);Object.assign(x,v)}else{S.fuel.push({id:uid('fu'),kind:'topup',...v,by:SES.name});log(`${t('fuel_topup')} +${moneyT(v.amount)}`)}}})}
 V.approvals=()=>{const all=apprVisible().slice().sort((a,b)=>a.at<b.at?1:-1),pend=all.filter(a=>a.status==='pending'),done=all.filter(a=>a.status!=='pending').slice(0,40);
   const card=a=>`<div class="card stack" style="gap:8px"><div class="spread"><b>${esc(apprTitle(a))}</b>${a.status==='pending'?`<span class="pill warn">${esc(t('appr_waiting'))}</span>`:a.status==='approved'?`<span class="pill good">${esc(t('appr_approved'))}</span>`:`<span class="pill bad">${esc(t('appr_rejected'))}</span>`}</div>
