@@ -613,7 +613,7 @@ fr_own|خاصة بالشاحنة|Truck's own|||
 fr_share|حصة من التكاليف العامة|Share of general costs|||
 fr_share_n|حصتها من التكاليف العامة (تتوزع بالتساوي على شاحنات القسم):|Its share of general costs (split equally across the department's trucks):|||
 fr_admin_assets|أصول الإدارة|Admin assets|||
-photos_n|الصور (تقدر تضيف أكثر من صورة)|Photos (you can add several)|||
+photos_n|الصور (تقدر تضيف أكثر من صورة)|Photos (you can add several)|تصاویر (ایک سے زیادہ لگا سکتے ہیں)|फ़ोटो (एक से ज़्यादा लगा सकते हैं)|ছবি (একাধিক দিতে পারেন)
 photo_missing|الصورة غير متوفرة على هذا الجهاز|Photo not available on this device|||
 photo_zoom_hint|اضغط على الصورة للتكبير · اسحب يمين ويسار للتنقل|Tap to zoom · swipe to move between photos|||
 ph_del|حذف الصورة|Delete photo|||
@@ -2349,7 +2349,7 @@ V.truckRep=id=>{if(!can('finance'))return bar(t('truck_report'))+`<main class="s
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','opcosts',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1798830146</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1798834078</p></main>`};
 
 V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m),B=fixedBreak(m),mg=isMgr();
   const pf=apprPending().filter(a=>a.kind==='fixed').length;
