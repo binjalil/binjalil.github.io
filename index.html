@@ -688,7 +688,9 @@ st_sent|مُسندة للسائق|Assigned to driver|ڈرائیور کو سون�
 st_accepted|قبلها السائق|Accepted|ڈرائیور نے قبول کیا|ड्राइवर ने स्वीकार किया|চালক গ্রহণ করেছে
 act_send|إرسال للسائق|Send to driver|ڈرائیور کو بھیجیں|ड्राइवर को भेजें|চালককে পাঠান
 change_driver|تغيير السائق|Change driver|ڈرائیور بدلیں|ड्राइवर बदलें|চালক বদলান
-send_hint|إذا اخترت السائق، توصله الحمولة مباشرة ويقدر يقبلها أو يرفضها.|If you pick a driver, the load is sent to them right away to accept or reject.|اگر ڈرائیور چنیں تو لوڈ فوراً اسے بھیج دیا جائے گا۔|ड्राइवर चुनने पर लोड तुरंत उसे भेज दिया जाएगा।|চালক বাছলে লোডটি সঙ্গে সঙ্গে তার কাছে যাবে।
+send_hint|إذا اخترت السائق، توصله الحمولة مباشرة على جواله.|If you pick a driver, the load is sent to them right away.|اگر ڈرائیور منتخب کریں تو لوڈ فوراً اسے بھیج دیا جائے گا۔|ड्राइवर चुनने पर लोड तुरंत उसे भेज दिया जाएगा।|ড্রাইভার বাছাই করলে লোড সাথে সাথে তার কাছে যাবে।
+load_code|رمز التحميل|Loading code|لوڈنگ کوڈ|लोडिंग कोड|লোডিং কোড
+load_code_hint|اختياري. يطلع للسائق في رحلته عشان يعطيه للمصنع أو الموقع وقت التحميل.|Optional — shown to the driver to give at the loading site.|اختیاری — ڈرائیور کو دکھایا جائے گا|वैकल्पिक — ड्राइवर को दिखेगा|ঐচ্ছিক — ড্রাইভার দেখতে পাবে
 act_accept|قبول الحمولة|Accept load|لوڈ قبول کریں|लोड स्वीकार करें|লোড গ্রহণ
 act_reject|رفض|Reject|مسترد کریں|अस्वीकार करें|প্রত্যাখ্যান
 act_loaded|وصلت وتم التحميل|Arrived & loaded|پہنچ کر لوڈ ہو گیا|पहुँचा और लोड हुआ|পৌঁছেছি ও লোড হয়েছে
@@ -1667,6 +1669,7 @@ function tripForm(p){if(!guard('trips'))return;const isNew=!p;if(isNew&&!DS.clie
     {k:'loadLoc',l:t('load_loc'),type:'loc',req:isNew},
     {k:'unloadLoc',l:t('unload_loc'),type:'loc',hint:t('loc_later')},
     {k:'cargo',l:t('cargo')},{k:'weight',l:t('weight'),type:'number',min:0},
+    {k:'loadCode',l:t('load_code'),hint:t('load_code_hint'),full:true},
     {k:'loadDate',l:t('load_date'),type:'date',req:true},{k:'price',l:t('price'),type:'number',req:true,min:0},
     ...(isMgr()?[{k:'vatMode',l:t('vat_mode'),type:'select',empty:false,full:true,opts:[['with',t('vat_with',{n:(p&&+p.vat>0?p.vat:S.settings.vat)})],['none',t('vat_none')]]}]:[]),
     {k:'driverId',l:t('driver'),type:'select',opts:driverOpts(),hint:DS.drivers.length?'':t('no_drivers_hint'),onch:f=>{const d=byId('drivers',f.driverId);if(d&&d.truckId)f.truckId=d.truckId}},
@@ -1850,7 +1853,7 @@ function driverAction(p,act){const drv=isDriver();if(drv&&p.driverId!==SES.id)re
   if(act==='accept'){ui.confirm={msg:t('act_accept')+' · #'+p.no,sub:`${p.from} ${arrow()} ${p.to}`,ok:t('act_accept'),kind:'good',fn:()=>{p.status='accepted';addEv(p,'accepted');log(`${t('ev_accepted')} · ${t('trip')} ${p.no}`)}};render();return}
   if(act==='reject'){openForm({title:t('act_reject')+' · #'+p.no,values:{},fields:[{k:'r',l:t('reject_reason'),type:'textarea',req:true}],okKind:'bad',ok:t('act_reject'),
      onSave:v=>{addEv(p,'rejected',{r:v.r});p.lastReject=v.r;p.status='new';p.rejBy=p.driverId;p.driverId='';log(`${t('ev_rejected',{r:v.r})} · ${t('trip')} ${p.no}`)}});return}
-  if(act==='loaded'){openForm({title:t('act_loaded')+' · #'+p.no,values:{loadDocs:[],cargoPhotos:[],odoStart:trk?tOdo(trk):''},noFocus:true,
+  if(act==='loaded'){openForm({title:t('act_loaded')+' · #'+p.no+(p.loadCode?' · 🔑 '+p.loadCode:''),values:{loadDocs:[],cargoPhotos:[],odoStart:trk?tOdo(trk):''},noFocus:true,
      fields:[{k:'loadDocs',l:t('docs_photos'),type:'photos',req:drv},{k:'cargoPhotos',l:t('cargo_photos'),type:'photos',req:drv,hint:t('load_form_hint')},{k:'odoStart',l:t('odo_start'),type:'number',min:0}],
      onSave:v=>{Object.assign(p,{loadDocs:[...(p.loadDocs||[]),...v.loadDocs],cargoPhotos:[...(p.cargoPhotos||[]),...v.cargoPhotos],odoStart:v.odoStart,depart:nowISO(),status:'onroad'});if(trk)trk.status='ts_trip';addEv(p,'loaded');log(`${t('ev_loaded')} · ${t('trip')} ${p.no}`)}});return}
   if(act==='unloaded'){const rt=byId('routes',p.routeId);
@@ -1958,6 +1961,7 @@ V.dispHome=()=>{const T0=today(),by=s=>DS.trips.filter(p=>p.status===s);
 V.driverHome=()=>{const me=SES.id,mine=DS.trips.filter(p=>p.driverId===me);
   const curT=mine.filter(p=>['sent','accepted','onroad'].includes(p.status)),done=tripsIn(curMonth(),p=>p.driverId===me&&p.status==='delivered').length;
   const card=(p,acts)=>`<div class="card stack"><div class="spread"><b style="font-size:1.05rem">${esc(p.from)} ${arrow()} ${esc(p.to)}</b>${stPill(p)}</div>
+    ${p.loadCode?`<div style="background:var(--warn-soft,#fff4d6);border:2px solid var(--warn,#b7791f);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span>🔑 <b>${esc(t('load_code'))}</b></span><b class="num" dir="ltr" style="font-size:1.35rem;letter-spacing:2px;user-select:all">${esc(p.loadCode)}</b></div>`:''}
     <dl class="kv"><dt>${esc(t('cargo'))}</dt><dd>${esc(p.cargo||'—')}${p.weight?` · <span class="num">${p.weight}</span> ${t('tons')}`:''}</dd><dt>${esc(t('load_date'))}</dt><dd>${fdate(p.loadDate)}</dd><dt>${esc(t('client'))}</dt><dd>${esc(clientName(p.clientId))}</dd><dt>${esc(t('truck'))}</dt><dd>${esc(plateOf(p.truckId))}</dd>${p.notes?`<dt>${esc(t('notes'))}</dt><dd>${esc(p.notes)}</dd>`:''}</dl>
     <div class="row">${acts}<button class="btn ghost sm" data-act="open" data-type="trip" data-id="${p.id}">${esc(t('details'))}</button></div></div>`;
   return bar(t('requests'),SES.name)+`<main class="stack">
@@ -2012,6 +2016,7 @@ V.trip=id=>{const p=byId('trips',id);if(!p)return gone();const drv=isDriver();if
   return bar(t('trip')+' #'+p.no,drv?fdate(p.loadDate):clientName(p.clientId),!drv&&(can('trips')&&!lock||isMgr())?`<button class="iconbtn" data-act="trip-edit" aria-label="${esc(t('edit'))}">${IC.wrench}</button>`:'')+`<main class="stack">
   <div class="card stack"><div class="spread"><b style="font-size:1.08rem">${esc(p.from)} ${rtl?'←':'→'} ${esc(p.to)}</b>${stPill(p)}</div>
    ${p.status!=='cancelled'?`<div class="steps">${STEPS.map((s,i)=>`<i class="${i<=si?'on':''}"></i>`).join('')}</div>`:''}
+${p.loadCode?`<div style="background:var(--warn-soft,#fff4d6);border:2px solid var(--warn,#b7791f);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span>🔑 <b>${esc(t('load_code'))}</b></span><b class="num" dir="ltr" style="font-size:1.35rem;letter-spacing:2px;user-select:all">${esc(p.loadCode)}</b></div>`:''}
    <dl class="kv"><dt>${esc(t('client'))}</dt><dd>${esc(clientName(p.clientId))}</dd><dt>${esc(t('cargo'))}</dt><dd>${esc(p.cargo||'—')}${p.weight?` · <span class="num">${p.weight}</span> ${t('tons')}`:''}</dd>
    <dt>${esc(t('load_date'))}</dt><dd>${fdate(p.loadDate)}</dd><dt>${esc(t('truck'))}</dt><dd>${esc(plateOf(p.truckId))}</dd><dt>${esc(t('driver'))}</dt><dd>${esc(driverName(p.driverId))}</dd>
    ${!drv?`<dt>${esc(t('price'))}</dt><dd>${money(p.price)}</dd>`:''}
@@ -2287,7 +2292,7 @@ V.truckRep=id=>{if(!can('finance'))return bar(t('truck_report'))+`<main class="s
 V.more=()=>{const items=[['drivers-add','new_driver',IC.person,'fleet'],['fixed','opcosts',IC.coin,'fixed'],['reports','reports',IC.chart,'reports'],['alerts','alerts',IC.alert,'viewAll'],['users','users',IC.users,'*'],['approvals','approvals',IC.check,'@appr'],['activity','activity',IC.clipboard,'*'],['settings','settings',IC.grid,null],...(CL.on?[['chpw','change_pw',IC.lock,null]]:[])];
   return bar(t('more'),SES.name+' · '+t('role_'+SES.role))+`<main class="stack"><div class="list">${items.filter(i=>!i[3]||(i[3]==='@appr'?isMgr()||needsAppr():can(i[3]))).map(([k,l,ic])=>`<button class="item" data-act="${k==='drivers-add'?'drivers-add':k==='chpw'?'chpw':'push'}" data-type="${k}"><span class="ic">${ic}</span><span class="t"><b>${esc(t(l))}</b></span>${IC.chev.replace('<svg','<svg class="chev"')}</button>`).join('')}
    <button class="item" data-act="logout"><span class="ic" style="background:var(--bad-soft);color:var(--bad)">${IC.out}</span><span class="t"><b>${esc(t('logout'))}</b></span></button></div>
-   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1798661757</p></main>`};
+   <p class="note small">${esc(t('demo_note'))}</p><p class="muted xs">${esc(t('install_hint'))}</p><p class="muted xs num" style="text-align:center">v1798807984</p></main>`};
 
 V.fixed=()=>{if(isR(ui.month))ui.month=ui.month.split('~')[1].slice(0,7);const m=ui.month,list=fixedIn(m),B=fixedBreak(m),mg=isMgr();
   const pf=apprPending().filter(a=>a.kind==='fixed').length;
